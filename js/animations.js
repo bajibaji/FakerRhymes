@@ -65,6 +65,20 @@ function startMainAnimations() {
 // 3. 按钮与选项卡交互微动 (Micro-interactions)
 // =========================================
 function initInteractiveAnimations() {
+  // React Bits SpotlightCard：将指针位置映射为卡片内的柔光中心
+  document.querySelectorAll(".spotlight-surface").forEach((surface) => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    surface.addEventListener("pointermove", (event) => {
+      const rect = surface.getBoundingClientRect();
+      surface.style.setProperty("--spotlight-x", `${event.clientX - rect.left}px`);
+      surface.style.setProperty("--spotlight-y", `${event.clientY - rect.top}px`);
+    }, { passive: true });
+    surface.addEventListener("pointerleave", () => {
+      surface.style.removeProperty("--spotlight-x");
+      surface.style.removeProperty("--spotlight-y");
+    }, { passive: true });
+  });
+
   if (!window.gsap) return;
 
   // 捕获阶段监听时，e.target 可能是 document 或文本节点，先做安全判断再取按钮

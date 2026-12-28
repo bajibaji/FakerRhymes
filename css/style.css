@@ -1,4 +1,131 @@
-/* 移动端性能优化与结果动画基础状态 */
+/* React Bits-inspired visual layer: SpotlightCard + GlareHover + ShinyText */
+@property --star-angle {
+	syntax: "<angle>";
+	initial-value: 0deg;
+	inherits: false;
+}
+
+.shiny-text {
+	display: inline-block;
+	color: #f8f4ec;
+	background: linear-gradient(120deg, #f8f4ec 28%, #fbbf24 42%, #fff7d6 50%, #f59e0b 58%, #f8f4ec 72%);
+	background-size: 240% 100%;
+	background-position: 100% 50%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+	animation: shiny-text-sweep 5s ease-in-out infinite;
+}
+
+.version-tag {
+	font-size: 0.42em;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	color: var(--muted);
+	-webkit-text-fill-color: var(--muted);
+	vertical-align: middle;
+}
+
+@keyframes shiny-text-sweep {
+	0%, 25% { background-position: 100% 50%; }
+	55%, 100% { background-position: -40% 50%; }
+}
+
+/* 指针聚光：对应 React Bits SpotlightCard 的柔光与边缘发亮 */
+.spotlight-surface {
+	--spotlight-x: 50%;
+	--spotlight-y: 20%;
+	position: relative;
+	isolation: isolate;
+}
+
+.spotlight-glow {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	pointer-events: none;
+	border-radius: inherit;
+	opacity: 0;
+	transition: opacity 300ms ease;
+}
+
+.spotlight-surface > :not(.spotlight-glow) {
+	position: relative;
+	z-index: 2;
+}
+
+.spotlight-glow::before,
+.spotlight-glow::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+}
+
+.spotlight-glow::before {
+	background: radial-gradient(circle 230px at var(--spotlight-x) var(--spotlight-y), rgba(251, 191, 36, 0.18), transparent 68%);
+}
+
+.spotlight-glow::after {
+	padding: 1px;
+	background: radial-gradient(circle 180px at var(--spotlight-x) var(--spotlight-y), rgba(251, 191, 36, 0.72), transparent 62%);
+	-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+}
+
+.spotlight-surface:hover > .spotlight-glow,
+.spotlight-surface:focus-within > .spotlight-glow {
+	opacity: 1;
+}
+
+/* StarBorder 的轻量 CSS 移植：仅让主 CTA 获得星轨，不覆盖按钮原有扫光 */
+.star-border {
+	--star-angle: 0deg;
+	isolation: isolate;
+	border-color: rgba(180, 83, 9, 0.75) !important;
+	box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.18), 0 14px 34px rgba(245, 158, 11, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.26) !important;
+}
+
+.star-orbit {
+	position: absolute;
+	inset: 2px;
+	z-index: 2;
+	pointer-events: none;
+	border-radius: inherit;
+	background: conic-gradient(from var(--star-angle), transparent 0 72%, rgba(255, 247, 214, 0.95) 80%, rgba(245, 158, 11, 0.75) 84%, transparent 92% 100%);
+	-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	padding: 1px;
+	animation: star-border-lap 4s linear infinite;
+}
+
+.star-border:focus-visible {
+	outline: 3px solid #fbbf24;
+	outline-offset: 3px;
+}
+
+@keyframes star-border-lap {
+	to { --star-angle: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.shiny-text,
+	.star-orbit { animation: none !important; }
+	.spotlight-glow { transition: none !important; }
+}
+
+@media (forced-colors: active) {
+	.shiny-text {
+		background: none;
+		color: CanvasText;
+		-webkit-text-fill-color: CanvasText;
+	}
+}
+
+
 @media (max-width: 768px) {
 	.bg-blob {
 		filter: blur(40px) !important;
@@ -189,14 +316,14 @@
 
 
 :root {
-	--bg: #0f0518;
-	--panel: linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.015) 60%, rgba(255, 255, 255, 0.035) 100%);
-	--card: rgba(255, 255, 255, 0.04);
-	--text: #f1f5f9;
-	--muted: #cbd5e1;
-	--accent: #8b5cf6;
-	--accent-2: #06b6d4;
-	--border: rgba(255, 255, 255, 0.13);
+	--bg: #100b06;
+	--panel: linear-gradient(145deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.025) 58%, rgba(255, 255, 255, 0.045) 100%);
+	--card: rgba(255, 255, 255, 0.045);
+	--text: #f8f4ec;
+	--muted: #d0c8ba;
+	--accent: #f59e0b;
+	--accent-2: #fbbf24;
+	--border: rgba(255, 224, 168, 0.16);
 	--radius: 20px;
 	--shadow-color: rgba(0, 0, 0, 0.5);
 	--font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -1261,8 +1388,8 @@ th {
 
 .segment-btn.active {
 	background: var(--accent);
-	color: white;
-	box-shadow: 0 2px 8px rgba(124, 58, 237, 0.3);
+	color: #1a1205;
+	box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3);
 }
 
 
@@ -1302,6 +1429,7 @@ th {
 .help-btn:hover {
 	background: var(--accent);
 	border-color: var(--accent);
+	color: #1a1205;
 	transform: scale(1.1);
 }
 

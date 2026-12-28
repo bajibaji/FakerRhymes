@@ -26,15 +26,17 @@
 	<div class="bg-blob blob-2"></div>
 	<div class="bg-blob blob-3"></div>
 
-	<div class="shell">
+	<div class="shell spotlight-surface">
+		<span class="spotlight-glow" aria-hidden="true"></span>
 		<header>
-			<h1>废壳韵脚生成器 v2.4.3 <span style="font-size: 0.5em;">[网页版]</span></h1>
+			<h1><span class="shiny-text">废壳韵脚生成器</span> <span class="version-tag">v2.4.3 · 网页版</span></h1>
 			<p class="credit">©TRUEPEAK 2026 - DEVELOPED BY DANJUAN </p>
 			<p class="subtitle">输入词语，自动生成同调同韵的押韵词，直接飞升成为顶级说唱歌手</p>
 		</header>
 
 		<main>
-			<section class="panel">
+			<section class="panel spotlight-surface">
+			<span class="spotlight-glow" aria-hidden="true"></span>
 				<div
 					style="display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; margin-bottom: 10px;">
 					<label for="source">请输入要押韵的词语：</label>
@@ -55,7 +57,7 @@
  
 				<div class="controls" style="display: flex; flex-direction: column; gap: 1px; margin-top: 12px;">
 					<div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
-						<button class="btn" id="go">生成押韵</button>
+						<button class="btn star-border" id="go"><span class="star-orbit" aria-hidden="true"></span><span class="btn-text">生成押韵</span><span class="spinner" aria-hidden="true"></span></button>
 					</div>
 					<label class="small" style="margin-top: 10px;">韵脚宽松度</label>
 					<div class="segmented-control" id="loosenessSelector">
@@ -109,7 +111,8 @@
 
 			</section>
 
-			<section class="panel" id="resultsPanel">
+			<section class="panel spotlight-surface" id="resultsPanel">
+				<span class="spotlight-glow" aria-hidden="true"></span>
 				<div style="font-weight: 600; margin-bottom: 14px;">生成结果</div>
 				<div id="queryStatus" class="query-status" style="display: none;" aria-live="polite"></div>
 				<div class="output" id="output"></div>
@@ -126,7 +129,8 @@
 
 		</main>
 
-		<section class="panel">
+		<section class="panel spotlight-surface">
+			<span class="spotlight-glow" aria-hidden="true"></span>
 			<label style="margin-bottom: 14px;">音调选择</label>
 			<table>
 				<thead>
@@ -141,7 +145,8 @@
 			</table>
 		</section>
 
-		<section class="panel">
+		<section class="panel spotlight-surface">
+			<span class="spotlight-glow" aria-hidden="true"></span>
 			<div id="matchedResults"
 				style="padding: 16px; background: rgba(34, 211, 238, 0.05); border: 1px solid var(--border); border-radius: 12px; display: none;">
 				<div
