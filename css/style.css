@@ -707,10 +707,10 @@ input[type="range"]::-moz-range-thumb:hover {
 }
 
 .btn {
-	background: linear-gradient(135deg, rgba(139, 92, 246, 0.88), rgba(6, 182, 212, 0.82)) !important;
-	border: 1px solid rgba(255, 255, 255, 0.15) !important;
-	border-top-color: rgba(255, 255, 255, 0.35) !important;
-	color: white;
+	background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 55%, #d97706 100%) !important;
+	border: 1px solid rgba(255, 255, 255, 0.18) !important;
+	border-top-color: rgba(255, 255, 255, 0.4) !important;
+	color: #1a1205;
 	padding: 12px 18px;
 	border-radius: 12px;
 	font-weight: 750;
@@ -719,9 +719,9 @@ input[type="range"]::-moz-range-thumb:hover {
 	cursor: pointer;
 	transition: box-shadow 0.3s ease, background 0.3s ease, border-color 0.3s ease, transform 0.1s ease;
 	box-shadow:
-		0 14px 30px rgba(124, 58, 237, 0.2),
-		0 8px 18px rgba(6, 182, 212, 0.1),
-		inset 0 1px 1px rgba(255, 255, 255, 0.25),
+		0 14px 30px rgba(245, 158, 11, 0.22),
+		0 8px 18px rgba(234, 88, 12, 0.1),
+		inset 0 1px 1px rgba(255, 255, 255, 0.35),
 		inset 0 -1px 2px rgba(0, 0, 0, 0.2) !important;
 	position: relative;
 	overflow: hidden;
@@ -744,11 +744,11 @@ input[type="range"]::-moz-range-thumb:hover {
 }
 
 .btn:hover {
-	border-color: rgba(255, 255, 255, 0.25) !important;
+	border-color: rgba(255, 255, 255, 0.3) !important;
 	box-shadow:
-		0 18px 38px rgba(124, 58, 237, 0.3),
-		0 10px 24px rgba(6, 182, 212, 0.15),
-		inset 0 1px 1px rgba(255, 255, 255, 0.35),
+		0 18px 38px rgba(245, 158, 11, 0.32),
+		0 10px 24px rgba(234, 88, 12, 0.16),
+		inset 0 1px 1px rgba(255, 255, 255, 0.45),
 		inset 0 -1px 2px rgba(0, 0, 0, 0.15) !important;
 }
 
@@ -1394,8 +1394,8 @@ th {
 
 
 .segment-btn[data-value="1"].active {
-	background: linear-gradient(135deg, #a855f7, #ec4899);
-	box-shadow: 0 2px 8px rgba(236, 72, 153, 0.4);
+	background: linear-gradient(135deg, #fbbf24, #f59e0b);
+	box-shadow: 0 2px 8px rgba(245, 158, 11, 0.45);
 }
 
 @media (max-width: 600px) {
@@ -2032,13 +2032,13 @@ input[type="checkbox"]:hover {
 	border-radius: inherit;
 	background: linear-gradient(135deg, var(--accent), var(--accent-2), var(--accent));
 	z-index: -1;
-	animation: pulseBorder 2s linear infinite;
 	opacity: 0;
 	transition: opacity 0.3s ease;
 }
 
 #go:hover::before {
 	opacity: 1;
+	animation: pulseBorder 2s linear infinite;
 }
 
 @keyframes pulseBorder {
@@ -2459,4 +2459,262 @@ button,
 
 .btn:active {
 	transform: scale(0.94) !important;
+}
+
+/* ==========================================================================
+   移动端性能与排版优化 (v2.4.4)
+   ========================================================================== */
+@media (max-width: 768px), (pointer: coarse) {
+	/* 1. 移除高开销的实时模糊背景，改用纯色半透明表面 */
+	.shell,
+	.panel,
+	textarea,
+	input[type="text"],
+	.btn,
+	.btn.ghost,
+	.match-item,
+	.modal,
+	.modal-overlay,
+	#aiSettingsModal .modal-content,
+	#aiSettingsModal .modal-header,
+	.history-side {
+		backdrop-filter: none !important;
+		-webkit-backdrop-filter: none !important;
+	}
+
+	.shell {
+		background: linear-gradient(180deg, rgba(38, 29, 19, 0.97), rgba(20, 14, 9, 0.98)) !important;
+		box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45) !important;
+	}
+
+	.panel {
+		background: linear-gradient(150deg, rgba(56, 42, 25, 0.85), rgba(28, 20, 13, 0.92)) !important;
+		box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.1) !important;
+	}
+
+	.panel::before {
+		opacity: 0.5;
+	}
+
+	.panel::after {
+		display: none !important;
+	}
+
+	textarea,
+	input[type="text"] {
+		box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+	}
+
+	.btn,
+	.btn.ghost,
+	.match-item {
+		box-shadow: none !important;
+	}
+
+	#go {
+		box-shadow: 0 6px 16px rgba(245, 158, 11, 0.3) !important;
+	}
+
+	.match-item:hover {
+		transform: none !important;
+	}
+
+	/* 去掉全屏 60px 开场模糊与持续漂移的模糊光斑 */
+	body::after,
+	.bg-blob {
+		display: none !important;
+	}
+
+	body::before {
+		opacity: 0.32 !important;
+	}
+
+	/* 面板入场动画与徽章脉冲动画在移动端直接跳过 */
+	.panel {
+		animation: none !important;
+		opacity: 1 !important;
+	}
+
+	.badge {
+		animation: none !important;
+	}
+
+	/* 2. 停止持续运行的装饰动画，保留静态外观 */
+	.shiny-text {
+		animation: none !important;
+		background-position: 35% 50%;
+	}
+
+	.star-orbit,
+	.spotlight-glow,
+	#go::before {
+		display: none !important;
+	}
+
+	/* 3. 降低合成层与过渡成本 */
+	.output span {
+		will-change: auto !important;
+	}
+
+	.shell,
+	main,
+	.panel,
+	textarea,
+	input[type="text"],
+	.footer {
+		transition: none !important;
+	}
+
+	.btn {
+		transition: transform 0.15s ease, background-color 0.15s ease !important;
+	}
+}
+
+/* 手机竖屏排版：主按钮整行、输入区紧凑、避免挤压换行 */
+@media (max-width: 600px) {
+	body {
+		padding: 8px 4px 28px !important;
+	}
+
+	.shell {
+		border-radius: 16px !important;
+	}
+
+	header {
+		padding: 14px 56px 8px 12px !important;
+	}
+
+	h1 {
+		font-size: 22px !important;
+		line-height: 1.3;
+	}
+
+	.version-tag {
+		font-size: 12px;
+		letter-spacing: 0.04em;
+	}
+
+	p.subtitle {
+		font-size: 13px;
+		line-height: 1.55;
+		margin-top: 6px;
+	}
+
+	p.credit {
+		font-size: 11px;
+	}
+
+	.shell > section,
+	.shell > main {
+		margin: 0 10px 12px !important;
+	}
+
+	.panel {
+		padding: 14px 12px !important;
+		border-radius: 14px !important;
+	}
+
+	/* 输入面板标题行 */
+	.panel-head {
+		flex-wrap: wrap;
+		row-gap: 8px !important;
+	}
+
+	.panel-head label {
+		font-size: 14px;
+	}
+
+	a.btn.ghost.small[href="custom.html"] {
+		white-space: nowrap;
+		padding: 8px 12px !important;
+		font-size: 13px !important;
+	}
+
+	/* 主按钮占满整行 */
+	.go-row {
+		width: 100%;
+	}
+
+	.go-row #go {
+		width: 100%;
+		margin-bottom: 0 !important;
+		min-height: 50px;
+		font-size: 16px;
+	}
+
+	/* 输入框与最近查询紧凑化 */
+	.input-history-layout {
+		gap: 10px;
+		margin-bottom: 10px;
+	}
+
+	.input-history-layout #source {
+		min-height: 96px !important;
+	}
+
+	.history-side {
+		min-height: 0 !important;
+		max-height: 152px;
+		padding: 8px 10px;
+	}
+
+	.history-list {
+		max-height: 90px;
+	}
+
+	/* 帮助按钮固定在右上，标题已留出空间 */
+	.help-btn {
+		top: 8px !important;
+		right: 8px !important;
+	}
+
+	/* 结果与说明 */
+	.output {
+		font-size: 20px;
+		min-height: 72px;
+		margin-bottom: 8px;
+	}
+
+	.hint {
+		font-size: 12px;
+		line-height: 1.5;
+	}
+
+	.query-status {
+		font-size: 12px;
+	}
+
+	.no-result-btn-row .btn {
+		flex: 1 1 auto;
+	}
+
+	.panel table {
+		font-size: 12px;
+	}
+
+	.pingze-label {
+		padding: 8px 12px;
+		font-size: 12px;
+	}
+
+	.footer {
+		padding: 8px 12px 20px !important;
+		font-size: 11px;
+		line-height: 1.55;
+	}
+}
+
+/* 超窄屏（≤380px）：标题与版本号保持一行 */
+@media (max-width: 380px) {
+	h1 {
+		font-size: 20px !important;
+	}
+
+	.version-tag {
+		font-size: 11px;
+	}
+
+	p.credit {
+		font-size: 10px;
+	}
 }

@@ -4,7 +4,7 @@
 <head>
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-	<title>废壳韵脚生成器 v2.4.3</title>
+	<title>废壳韵脚生成器 v2.4.4</title>
 	<link rel="preconnect" href="https://unpkg.com" />
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,7 +14,7 @@
 	<link href="https://cdn.jsdelivr.net/npm/remixicon@4.1.0/fonts/remixicon.css" rel="stylesheet" />
 	<link rel="icon" type="image/svg+xml" href="icon.svg" />
 	<link rel="manifest" href="manifest.json" />
-	<link rel="stylesheet" href="css/style.css?v=2.4.3" />
+	<link rel="stylesheet" href="css/style.css?v=2.4.4" />
 </head>
 
 <body>
@@ -29,7 +29,7 @@
 	<div class="shell spotlight-surface">
 		<span class="spotlight-glow" aria-hidden="true"></span>
 		<header>
-			<h1><span class="shiny-text">废壳韵脚生成器</span> <span class="version-tag">v2.4.3 · 网页版</span></h1>
+			<h1><span class="shiny-text">废壳韵脚生成器</span> <span class="version-tag">v2.4.4 · 网页版</span></h1>
 			<p class="credit">©TRUEPEAK 2026 - DEVELOPED BY DANJUAN </p>
 			<p class="subtitle">输入词语，自动生成同调同韵的押韵词，直接飞升成为顶级说唱歌手</p>
 		</header>
@@ -37,7 +37,7 @@
 		<main>
 			<section class="panel spotlight-surface">
 			<span class="spotlight-glow" aria-hidden="true"></span>
-				<div
+				<div class="panel-head"
 					style="display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; margin-bottom: 10px;">
 					<label for="source">请输入要押韵的词语：</label>
 					<a class="btn ghost small" href="custom.html"><i class="ri-file-list-3-line"></i>自定义词库</a>
@@ -56,7 +56,7 @@
 				</div>
  
 				<div class="controls" style="display: flex; flex-direction: column; gap: 1px; margin-top: 12px;">
-					<div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
+					<div class="go-row" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
 						<button class="btn star-border" id="go"><span class="star-orbit" aria-hidden="true"></span><span class="btn-text">生成押韵</span><span class="spinner" aria-hidden="true"></span></button>
 					</div>
 					<label class="small" style="margin-top: 10px;">韵脚宽松度</label>
@@ -69,7 +69,7 @@
  
 					<!-- 平仄过滤选择器（仅在最松时显示） -->
 					<div id="pingzeFilterContainer"
-						style="display: none; margin-top: 10px; padding: 10px; background: rgba(124, 58, 237, 0.08); border-radius: 8px; border: 1px solid var(--border);">
+						style="display: none; margin-top: 10px; padding: 10px; background: rgba(245, 158, 11, 0.08); border-radius: 8px; border: 1px solid var(--border);">
 						<label class="small" style="margin-bottom: 8px; display: block;">平仄过滤（尾字声调）</label>
 						<div style="display: flex; gap: 8px; flex-wrap: wrap;">
 							<label class="pingze-label">
@@ -148,7 +148,7 @@
 		<section class="panel spotlight-surface">
 			<span class="spotlight-glow" aria-hidden="true"></span>
 			<div id="matchedResults"
-				style="padding: 16px; background: rgba(34, 211, 238, 0.05); border: 1px solid var(--border); border-radius: 12px; display: none;">
+				style="padding: 16px; background: rgba(251, 191, 36, 0.05); border: 1px solid var(--border); border-radius: 12px; display: none;">
 				<div
 					style="font-weight: 600; margin-bottom: 4px; color: var(--accent-2); display: flex; align-items: center; gap: 6px;">
 					<i class="ri-lightbulb-flash-line"></i> 更多匹配结果
@@ -156,7 +156,7 @@
 				<div id="matchedResultsList" class="match-grid"></div>
 			</div>
 			<div id="dictStatus"
-				style="margin-top: 12px; padding: 8px 12px; background: rgba(124, 58, 237, 0.08); border-radius: 8px; font-size: 12px; color: var(--muted); display: none;">
+				style="margin-top: 12px; padding: 8px 12px; background: rgba(245, 158, 11, 0.08); border-radius: 8px; font-size: 12px; color: var(--muted); display: none;">
 				<span id="dictStatusText"></span>
 			</div>
 		</section>
@@ -290,8 +290,8 @@
 	<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js" defer
 		onerror="console.warn('GSAP CDN加载失败')"></script>
 
-	<script src="./js/animations.js?v=2.4.3" defer></script>
-	<script src="./js/main.js?v=2.4.3" defer></script>
+	<script src="./js/animations.js?v=2.4.4" defer></script>
+	<script src="./js/main.js?v=2.4.4" defer></script>
 	<script>
 		if ('serviceWorker' in navigator && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
 			window.addEventListener('load', () => {
