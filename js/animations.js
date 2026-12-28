@@ -67,27 +67,34 @@ function startMainAnimations() {
 function initInteractiveAnimations() {
   if (!window.gsap) return;
 
+  // 捕获阶段监听时，e.target 可能是 document 或文本节点，先做安全判断再取按钮
+  const INTERACTIVE_SELECTOR = ".btn, .segment-btn, .help-btn, .clear-btn";
+  const findInteractive = (target) => {
+    if (!(target instanceof Element)) return null;
+    return target.closest(INTERACTIVE_SELECTOR);
+  };
+
   // 使用事件委托或者直接绑定，让悬停与按下手感更具弹性反馈
   document.addEventListener("mouseenter", (e) => {
-    const btn = e.target.closest(".btn, .segment-btn, .help-btn, .clear-btn");
+    const btn = findInteractive(e.target);
     if (!btn) return;
     gsap.to(btn, { scale: 1.05, duration: 0.3, ease: "back.out(1.7)" });
   }, true);
 
   document.addEventListener("mouseleave", (e) => {
-    const btn = e.target.closest(".btn, .segment-btn, .help-btn, .clear-btn");
+    const btn = findInteractive(e.target);
     if (!btn) return;
     gsap.to(btn, { scale: 1, duration: 0.3, ease: "power2.out" });
   }, true);
 
   document.addEventListener("mousedown", (e) => {
-    const btn = e.target.closest(".btn, .segment-btn, .help-btn, .clear-btn");
+    const btn = findInteractive(e.target);
     if (!btn) return;
     gsap.to(btn, { scale: 0.94, duration: 0.1, ease: "power1.out" });
   }, true);
 
   document.addEventListener("mouseup", (e) => {
-    const btn = e.target.closest(".btn, .segment-btn, .help-btn, .clear-btn");
+    const btn = findInteractive(e.target);
     if (!btn) return;
     gsap.to(btn, { scale: 1.05, duration: 0.4, ease: "elastic.out(1, 0.3)" });
   }, true);

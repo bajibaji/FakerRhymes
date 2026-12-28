@@ -14,13 +14,9 @@ FakerRhymes/
 ├── js/
 │   ├── build_dict.js        # 二进制词典构建工具（Node.js），用于把文本切分打包为 bin 包
 │   ├── benchmark_node.js    # 检索性能跑分基准测试脚本
-│   ├── animations.js        # Canvas 粒子背景动效及 UI 微交互动画
-│   ├── data.js              # 内置常用字库、自定义词库的读取与融合逻辑
-│   ├── help-modal.js        # 帮助提示弹窗的逻辑管理
-│   ├── main.js              # 核心二进制二分匹配、WASM 初始化/调用与 UI 交互控制
-│   ├── sw-init.js           # PWA Service Worker 的生命周期初始化与注册
-│   ├── version.js           # 静态资源缓存控制的版本管理（如 v2.3.13）
-│   ├── performance-test.js  # 核心延迟与浏览器跑分测试工具
+│   ├── animations.js        # GSAP 背景漂浮动画、按钮微交互与结果展示动画
+│   ├── main.js              # 全部核心逻辑：解析、查询、WASM 调用、AI 设置、UI 交互
+│   ├── service-worker.js    # [遗留] 旧路径 SW，仅负责自我注销并清理缓存
 │   └── pkg/                 # [NEW] Rust/WASM 编译出的 JS 胶水与二进制模块
 │       ├── wasm_search.js   # wasm-bindgen 自动生成的 JS 胶水加载器
 │       └── wasm_search_bg.wasm # 编译好的 WebAssembly 二进制检索模块
@@ -29,8 +25,10 @@ FakerRhymes/
 │   └── PROJECT_ARCHITECTURE.md # 本技术栈与架构分析文档
 ├── wasm-search/             # [NEW] Rust WebAssembly 二进制检索核心源代码
 │   ├── src/
-│   │   └── lib.rs           # Rust 指针偏移快速二分及后缀范围扫描核心实现
+│   │   ├── lib.rs           # Rust 指针偏移快速二分及后缀范围扫描核心实现
+│   │   └── bin/build_dict.rs # Rust 版词典打包工具
 │   └── Cargo.toml           # Rust Cargo 配置文件
+├── 原始数据/                 # 词典构建用的原始 txt 文本（不参与部署）
 ├── custom.html              # 自定义词库管理页（增删改查）
 ├── index.html               # 核心交互主页面
 ├── dict_part1.bin           # 23.4MB 编译后的二进制词库分片 1（符合 CF 单文件 <25MB 限制）
@@ -60,7 +58,7 @@ graph TD
 ```
 
 *   **核心语言**：HTML5, CSS3, 原生 JavaScript (ES6)。
-*   **拼音解析引擎**：`pinyin-pro`（CDN 加载，附带本地回退机制），用于解析汉字的声母、韵母、声调及多音字候选。
+*   **拼音解析引擎**：`pinyin-pro`（CDN 加载，unpkg 失败时自动回退 jsDelivr），用于解析汉字的声母、韵母、声调及多音字候选。
 *   **高性能 WASM 检索加速**：
     *   底层使用 **Rust** 重新编写了二进制数据的高性能指针偏移二分查找及前缀范围扫描算法。
     *   在前端加载时，将合并后的 `ArrayBuffer` 作为字节数组传入 WASM 中的 `init_dict` 绑定。
@@ -72,7 +70,7 @@ graph TD
     *   **内存直连二进制分片数据库**：本地将词典编译成反向 key 并字典序排序 of 二进制大包，再均分为两个少于 25MB 的 `dict_part1/2.bin` 以适配 Cloudflare Pages 限制。前端在加载时利用 `Uint8Array.set` 在不到 5ms 内将它们在内存中拼接合并，通过 `Uint32Array`（索引区）和 `Uint8Array`（拼音/汉字区）对其进行高速零拷贝映射，并将字节缓冲区传递给 WASM 挂载。
     *   **localStorage**：用于存储轻量级的用户数据，如自定义词库 (`CUSTOM_RHYME_BANK`)、历史检索记录 (`FakerRhymes_History`) 和 AI 配置（API Key 及代理）。
 *   **离线化 (PWA)**：引入 Service Worker 实现完全离线可用的核心资源与分片词库缓存，达到“首次访问，终身离线使用”。
-*   **AI 联动**：集成了 Gemini 2.0 Flash 接口，在前端直连，为用户提供基于大语言模型的智能押韵和词语生成。
+*   **AI 联动**：在设置面板中可切换 Google Gemini、Anthropic Claude、OpenAI 以及 DeepSeek、通义千问等 OpenAI 兼容服务商（含自定义接口），在前端直连，为用户提供基于大语言模型的智能押韵和词语生成。
 
 ---
 

@@ -133,19 +133,10 @@ const devLog = (...args) => {
 			document.head.appendChild(s);
 		};
 
-		const setOutputStatus = (msg) => {
-			// Output element removed
-		};
-		const finals = [
-			'iong', 'uang', 'iang', 'ueng', 'uan', 'ian', 'uen', 'iao', 'uai', 'ang', 'eng', 'ing', 'ong', 'ai', 'ei', 'ao', 'ou', 'an', 'en', 'in', 'un', 'vn', 'ia', 'ua', 'uo', 'ie', 'ue', 'ui', 'er', 'a', 'o', 'e', 'i', 'u', 'v'
-		];
-
 		let bankMap = new Map();
 		let pinyinReady = false;
 		let currentInfos = [];
 		let currentDictResult = null; // 存储字典查询结果
-		let dict = null; // 优化字典
-		let suffixIndex = new Map(); // 新增：后缀索引，用于支持更长词匹配
 		let locks = [];
 		let currentSearchId = 0; // 搜索任务 ID，用于中断旧任务
 		let isAiLoading = false; // AI 请求锁，防止并发请求触发 429
@@ -689,16 +680,6 @@ const devLog = (...args) => {
 			{ name: '油求辙', finals: ['ou', 'iu', 'iou'] }
 		];
 
-		const coreRhymes = ['a', 'o', 'e', 'i', 'u', 'v', 'ai', 'ei', 'ao', 'ou', 'an', 'en', 'ang', 'eng', 'ong'];
-
-		const finalToChunk = (fin) => {
-			// 根据韵母的第一个字符或核心部分进行分片
-			for (let i = 0; i < thirteenTracks.length; i++) {
-				if (thirteenTracks[i].finals.includes(fin)) return `chunk_${i}`;
-			}
-			return 'chunk_other';
-		};
-
 		// 松紧分级：
 		// 0（严格）：同韵同调（区分平翘舌、前后鼻音）
 		// 1（中等）：同调，但韵母放宽（不分平翘舌，不分前后鼻音）
@@ -1088,7 +1069,7 @@ const devLog = (...args) => {
 		};
 	};
 
-	// 显式暴露核心函数供性能测试脚本使用
+	// 显式暴露核心函数，方便在浏览器控制台调试
 	window.loadDict = loadDict;
 	window.toInfo = toInfo;
 	window.queryDict = queryDict;
@@ -1109,11 +1090,6 @@ const devLog = (...args) => {
 			// 不使用前后鼻音合并（如 an+ang、en+eng），因为它们在标准押韵中不通押
 			const track = thirteenTracks.find(t => t.finals.includes(fin));
 			return track ? track.finals : [fin];
-		};
-
-		const normalizeSpecialFinal = (fin) => {
-			// 旧逻辑残留，现在直接返回 fin 即可
-			return fin;
 		};
 
 		// 检查候选短语是否逐字匹配源词的韵脚，并返回匹配等级 (0: strict, 1: medium, 2: loose, -1: mismatch)
@@ -1240,9 +1216,10 @@ const devLog = (...args) => {
 			}
 		};
 
-		const requestGemini = async (prompt, apiKey, proxy, model = 'gemini-2.0-flash') => {
+		const requestGemini = async (prompt, apiKey, proxy, model) => {
 			const baseUrl = getGeminiBaseUrl(proxy);
-			const response = await fetchWithTimeout(`${baseUrl}/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+			const finalModel = model || getDefaultModel('gemini');
+			const response = await fetchWithTimeout(`${baseUrl}/v1beta/models/${finalModel}:generateContent?key=${encodeURIComponent(apiKey)}`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
@@ -1273,7 +1250,7 @@ const devLog = (...args) => {
 				case 'groq': return 'https://api.groq.com/openai/v1';
 				case 'openrouter': return 'https://openrouter.ai/api/v1';
 				case 'zhipu': return 'https://open.bigmodel.cn/api/paas/v4';
-				case 'qwen': return 'https://dashscope.aliyuncas.com/compatible-mode/v1';
+				case 'qwen': return 'https://dashscope.aliyuncs.com/compatible-mode/v1';
 				case 'qianfan': return 'https://qianfan.baidubce.com/v2';
 				case 'hunyuan': return 'https://api.hunyuan.cloud.tencent.com/v1';
 				case 'volcengine': return 'https://ark.cn-beijing.volces.com/api/v3';
@@ -1283,23 +1260,24 @@ const devLog = (...args) => {
 			}
 		};
 
+		// 各服务商的默认模型（与设置面板的默认值保持同一套）
 		const getDefaultModel = (provider) => {
 			switch (provider) {
-				case 'gemini': return 'gemini-2.0-flash';
-				case 'claude': return 'claude-3-5-sonnet-20241022';
-				case 'openai': return 'gpt-4o-mini';
-				case 'deepseek': return 'deepseek-chat';
+				case 'gemini': return 'gemini-3.5-flash';
+				case 'claude': return 'claude-sonnet-4.5-20250929';
+				case 'openai': return 'gpt-5-mini';
+				case 'deepseek': return 'deepseek-v4-flash';
 				case 'siliconflow': return 'deepseek-ai/DeepSeek-V3';
-				case 'moonshot': return 'moonshot-v1-8k';
-				case 'groq': return 'llama-3.3-70b-specdec';
+				case 'moonshot': return 'kimi-k2.6';
+				case 'groq': return 'llama-3.3-70b-versatile';
 				case 'openrouter': return 'google/gemini-2.0-flash-exp:free';
-				case 'zhipu': return 'glm-4-flash';
-				case 'qwen': return 'qwen-plus';
-				case 'qianfan': return 'ERNIE-Speed-8K';
+				case 'zhipu': return 'glm-5';
+				case 'qwen': return 'qwen3.7-max';
+				case 'qianfan': return 'ERNIE-4.0-Turbo-8K';
 				case 'hunyuan': return 'hunyuan-standard';
-				case 'volcengine': return 'Doubao-lite-4k';
+				case 'volcengine': return 'Doubao-pro-32k';
 				case 'lingyi': return 'yi-lightning';
-				case 'minimax': return 'abab6.5g-chat';
+				case 'minimax': return 'MiniMax-M2.7';
 				default: return '';
 			}
 		};
@@ -1343,7 +1321,7 @@ const devLog = (...args) => {
 					'dangerously-allow-browser': 'true'
 				},
 				body: JSON.stringify({
-					model: model || 'claude-3-5-sonnet-20241022',
+					model: model || getDefaultModel('claude'),
 					messages: [
 						{ role: 'user', content: prompt }
 					],
@@ -1426,7 +1404,7 @@ const devLog = (...args) => {
 						aiConfigs = {
 							activeProvider: 'gemini',
 							providers: {
-								gemini: { apiKey: oldKey, baseUrl: oldProxy, model: 'gemini-2.0-flash' }
+								gemini: { apiKey: oldKey, baseUrl: oldProxy, model: getDefaultModel('gemini') }
 							}
 						};
 					}
@@ -1574,9 +1552,9 @@ const devLog = (...args) => {
 				let responseText;
 				
 				if (provider === 'gemini') {
-					responseText = await requestGemini(testPrompt, apiKey, baseUrl, model || 'gemini-2.0-flash');
+					responseText = await requestGemini(testPrompt, apiKey, baseUrl, model || getDefaultModel('gemini'));
 				} else if (provider === 'claude') {
-					responseText = await requestAnthropic(testPrompt, apiKey, baseUrl, model || 'claude-3-5-sonnet-20241022');
+					responseText = await requestAnthropic(testPrompt, apiKey, baseUrl, model || getDefaultModel('claude'));
 				} else {
 					const finalBaseUrl = baseUrl || getDefaultBaseUrl(provider);
 					const finalModel = model || getDefaultModel(provider);
@@ -1683,14 +1661,14 @@ const devLog = (...args) => {
 		if (!pinyinReady || !window.pinyinPro || !window.pinyinPro.pinyin) {
 			setGenerateButtonsLoading(false);
 			clearSlowQueryFeedback();
-			render([], 'pinyin-pro 未加载，请检查网络或稍后重试', null, '');
+			renderOutputNotice('拼音解析库 pinyin-pro 未加载，请检查网络后刷新重试。');
 			return;
 		}
 		if (bankMap.size === 0) bankMap = registerBank();
 		if (!src) {
 			setGenerateButtonsLoading(false);
 			clearSlowQueryFeedback();
-			render([], '等待输入...', null, '');
+			renderOutputNotice('请先输入要押韵的词语。');
 			return;
 		}
 
@@ -1698,7 +1676,7 @@ const devLog = (...args) => {
 		if (Array.from(src).length < 2) {
 			setGenerateButtonsLoading(false);
 			clearSlowQueryFeedback();
-			render([], '<i class="ri-alert-fill" style="color:#f59e0b; margin-right:4px;"></i> 请输入至少两个字符以获得更精准的押韵结果。', null, '');
+			renderOutputNotice('请输入至少两个字符以获得更精准的押韵结果。');
 			return;
 		}
 
@@ -1706,7 +1684,7 @@ const devLog = (...args) => {
 		if (!isOnlyChinese(src)) {
 			setGenerateButtonsLoading(false);
 			clearSlowQueryFeedback();
-			render([], '<i class="ri-alert-fill" style="color:#f59e0b; margin-right:4px;"></i> 仅支持纯中文词语查询，请勿包含字母、数字、空格或标点符号。', null, '');
+			renderOutputNotice('仅支持纯中文词语查询，请勿包含字母、数字、空格或标点符号。');
 			return;
 		}
 		addToHistory(src);
@@ -1796,8 +1774,7 @@ const devLog = (...args) => {
 					.filter(item => item.tier !== -1 && !item.phrase.includes(userInput));
 				
 				// 按等级排序 (0 < 1 < 2)，自定义词优先
-				const customStr = localStorage.getItem('CUSTOM_RHYME_BANK');
-				const customSet = new Set(customStr ? JSON.parse(customStr) : []);
+				const customSet = new Set(readList('CUSTOM_RHYME_BANK'));
 
 				matchesWithTier.sort((a, b) => {
 					const cleanA = a.phrase.endsWith('*') ? a.phrase.slice(0, -1) : a.phrase;
@@ -2084,7 +2061,27 @@ const devLog = (...args) => {
 		render(currentInfos, currentInfos.map((i) => i.generated).join(''), currentDictResult, userInput);
 	};
 
-	const render = (infos, text, dictResult, userInput, skipFilter = false, isIncremental = false) => {
+		// 在结果区显示一条纯文本提示（提示文案不参与结果渲染，避免标签被原样显示）
+		const renderOutputNotice = (message) => {
+			if (window.stopAllRhymeAnimations) window.stopAllRhymeAnimations();
+			const output = document.getElementById('output');
+			if (output) {
+				output.textContent = message;
+				output.classList.add('notice');
+			}
+			const badges = document.getElementById('badges');
+			if (badges) badges.textContent = '';
+			const matchedResults = document.getElementById('matchedResults');
+			if (matchedResults) matchedResults.style.display = 'none';
+			const matchedResultsList = document.getElementById('matchedResultsList');
+			if (matchedResultsList) matchedResultsList.textContent = '';
+			const noResultActions = document.getElementById('noResultActions');
+			if (noResultActions) noResultActions.style.display = 'none';
+			const detailBody = document.getElementById('detailBody');
+			if (detailBody) detailBody.textContent = '';
+		};
+
+		const render = (infos, text, dictResult, userInput, skipFilter = false, isIncremental = false) => {
 			// 获取平仄过滤选项
 			const pingzeFilter = document.querySelector('input[name="pingze"]:checked')?.value || 'all';
 			const looseness = Number(document.getElementById('looseness').value);
@@ -2122,8 +2119,7 @@ const devLog = (...args) => {
 				}
 				
 				// 3. 排序 (按等级 0 -> 1 -> 2)，自定义词优先
-				const customStr = localStorage.getItem('CUSTOM_RHYME_BANK');
-				const customSet = new Set(customStr ? JSON.parse(customStr) : []);
+				const customSet = new Set(readList('CUSTOM_RHYME_BANK'));
 
 				resultsWithTier.sort((a, b) => {
 					const cleanA = a.phrase.endsWith('*') ? a.phrase.slice(0, -1) : a.phrase;
@@ -2168,6 +2164,7 @@ const devLog = (...args) => {
 				}
 
 				output.innerHTML = '';
+				output.classList.remove('notice');
 				resultsWithTier.forEach((item, idx) => {
 					const span = document.createElement('span');
 					let displayPhrase = item.phrase;
@@ -2294,8 +2291,7 @@ const devLog = (...args) => {
 				uniqueTailMatches = filteredMatches;
 				
 				// 按字数排序，自定义词优先
-				const customStr = localStorage.getItem('CUSTOM_RHYME_BANK');
-				const customSet = new Set(customStr ? JSON.parse(customStr) : []);
+				const customSet = new Set(readList('CUSTOM_RHYME_BANK'));
 
 				uniqueTailMatches.sort((a, b) => {
 					const cleanA = a.endsWith('*') ? a.slice(0, -1) : a;
@@ -2725,7 +2721,6 @@ const devLog = (...args) => {
 					localStorage.removeItem('ONLINE_DICT_SOURCE');
 					
 					window.dictLoaded = false;
-					globalDictData = null; // 同时清理内存数据
 					setDictLoadStatus('所有缓存已彻底清理，请重新加载。', 'info');
 					
 					clearDictBtn.innerHTML = '<i class="ri-check-line"></i> 已清理';
@@ -2781,28 +2776,12 @@ const devLog = (...args) => {
 				aiConfigs = {
 					activeProvider: 'gemini',
 					providers: {
-						gemini: { apiKey: oldKey, baseUrl: oldProxy, model: 'gemini-3.5-flash' },
-						claude: { apiKey: '', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4.5-20250929' },
-						openai: { apiKey: '', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5-mini' },
-						deepseek: { apiKey: '', baseUrl: 'https://api.deepseek.com', model: 'deepseek-v4-flash' },
-						siliconflow: { apiKey: '', baseUrl: 'https://api.siliconflow.cn/v1', model: 'deepseek-ai/DeepSeek-V3' },
-						moonshot: { apiKey: '', baseUrl: 'https://api.moonshot.cn/v1', model: 'kimi-k2.6' },
-						groq: { apiKey: '', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile' },
-						openrouter: { apiKey: '', baseUrl: 'https://openrouter.ai/api/v1', model: 'google/gemini-2.0-flash-exp:free' },
-						zhipu: { apiKey: '', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-5' },
-						qwen: { apiKey: '', baseUrl: 'https://dashscope.aliyuncas.com/compatible-mode/v1', model: 'qwen3.7-max' },
-						qianfan: { apiKey: '', baseUrl: 'https://qianfan.baidubce.com/v2', model: 'ERNIE-4.0-Turbo-8K' },
-						hunyuan: { apiKey: '', baseUrl: 'https://api.hunyuan.cloud.tencent.com/v1', model: 'hunyuan-standard' },
-						volcengine: { apiKey: '', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: 'Doubao-pro-32k' },
-						lingyi: { apiKey: '', baseUrl: 'https://api.lingyiwanwu.com/v1', model: 'yi-lightning' },
-						minimax: { apiKey: '', baseUrl: 'https://api.minimax.chat/v1', model: 'MiniMax-M2.7' },
-						custom: { apiKey: '', baseUrl: '', model: '' }
+						gemini: { apiKey: oldKey, baseUrl: oldProxy, model: getDefaultModel('gemini') }
 					}
 				};
-				localStorage.setItem('AI_CONFIGS', JSON.stringify(aiConfigs));
 			}
 
-			// 补充缺失的服务商
+			// 补充缺失的服务商（默认地址与默认模型统一由 getDefaultBaseUrl / getDefaultModel 提供）
 			const defaultProviders = [
 				'gemini', 'claude', 'openai', 'deepseek', 'siliconflow', 'moonshot',
 				'groq', 'openrouter', 'zhipu', 'qwen', 'qianfan', 'hunyuan',
@@ -2818,6 +2797,18 @@ const devLog = (...args) => {
 					};
 				}
 			});
+
+			// 兼容修复：旧版本把通义千问默认地址拼成了 dashscope.aliyuncas.com，这里自动纠正
+			let aiConfigRepaired = false;
+			Object.values(aiConfigs.providers).forEach(conf => {
+				if (conf && typeof conf.baseUrl === 'string' && conf.baseUrl.includes('dashscope.aliyuncas.com')) {
+					conf.baseUrl = conf.baseUrl.replace('dashscope.aliyuncas.com', 'dashscope.aliyuncs.com');
+					aiConfigRepaired = true;
+				}
+			});
+			if (aiConfigRepaired) {
+				localStorage.setItem('AI_CONFIGS', JSON.stringify(aiConfigs));
+			}
 
 			// 将模型列表更新及页面标签切换封装成函数
 			const updateProviderUI = (provider) => {
@@ -2899,7 +2890,7 @@ const devLog = (...args) => {
 					case 'qwen':
 						keyLabel = 'DashScope API Key (通义千问)';
 						keyPlaceholder = '输入阿里灵积 API Key';
-						urlPlaceholder = '例如: https://dashscope.aliyuncas.com/compatible-mode/v1';
+						urlPlaceholder = '例如: https://dashscope.aliyuncs.com/compatible-mode/v1';
 						keyHref = 'https://dashscope.console.aliyun.com/apiKey';
 						break;
 					case 'qianfan':
@@ -3012,6 +3003,12 @@ const devLog = (...args) => {
 					case 'custom':
 						models = [];
 						break;
+				}
+
+				// 保证该服务商的默认模型始终出现在下拉列表里
+				const presetModel = getDefaultModel(provider);
+				if (presetModel && !models.includes(presetModel)) {
+					models.unshift(presetModel);
 				}
 
 				if (aiModelSelect) {
@@ -3221,14 +3218,13 @@ const devLog = (...args) => {
 			console.log('  • window.dictDebug.showStats()  - 显示详细统计');
 			console.log('  • window.dictDebug.cacheSize()  - 显示缓存大小');
 
-			loadScriptSeq([...cdnList], (err, url) => {
+			loadScriptSeq([...cdnList], (err) => {
 				if (err) {
-					setOutputStatus('pinyin-pro 未加载，已尝试备用 CDN。可手动下载 pinyin-pro.js 放在同目录。');
+					setDictLoadStatus('pinyin-pro 加载失败（已尝试备用 CDN），请检查网络后刷新页面重试。', 'error');
 					return;
 				}
 				pinyinReady = true;
 				bankMap = registerBank();
-				setOutputStatus(`pinyin-pro 已加载 (${url})，可点击生成。`);
 			});
 			
 			// 立即加载优化字典

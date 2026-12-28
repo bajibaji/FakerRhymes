@@ -297,7 +297,7 @@ if __name__ == '__main__':
 运行完合并脚本后：
 1. 打开 FakerRhymes 网页（若是本地运行，推荐用 `python -m http.server 8080` 起静态服务）。
 2. 在浏览器中搜索你新加入 the 词语（例如“人工智能”），验证是否能够成功展现押韵词。
-3. 也可以在控制台运行如下命令检查性能指标是否在正常范围：
+3. 也可以在控制台运行如下命令检查词库统计信息是否正常：
    ```javascript
-   window.fakerRhymesPerformanceTests.runSearchLatencyTest('人工智能', 20)
+   window.dictDebug.showStats()
    ```
