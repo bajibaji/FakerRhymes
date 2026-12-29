@@ -213,6 +213,11 @@ textarea:focus, input:focus, select:focus { border-color: var(--champagne) !impo
 .fin-input:focus, .tone-select:focus { border-color: var(--champagne) !important; background: var(--surface-3) !important; box-shadow: 0 0 0 2px rgba(201, 168, 106, .14) !important; }
 .badge { animation: none !important; box-shadow: none !important; }
 
+/* The desktop split must collapse before the mobile card rules are applied. */
+@media (max-width: 900px) {
+	main { grid-template-columns: 1fr !important; }
+}
+
 /* 屏幕顶部加载进度条 */
 .top-progress-bar {
 	position: fixed;
@@ -2528,7 +2533,7 @@ button,
 }
 
 /* ==========================================================================
-   移动端性能与排版优化 (v2.4.4)
+   移动端性能与排版优化 (v2.5.0)
    ========================================================================== */
 @media (max-width: 768px), (pointer: coarse) {
 	/* 1. 移除高开销的实时模糊背景，改用纯色半透明表面 */
