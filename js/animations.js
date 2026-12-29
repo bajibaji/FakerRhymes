@@ -161,14 +161,14 @@ function triggerResultAnimation(isIncremental = false) {
         el.dataset.shown = "true";
       });
     }
-    if (window.gsap && spans.length) {
-      gsap.fromTo(output, { opacity: 0.35 }, {
-        opacity: 1,
-        duration: 0.2,
-        ease: "power1.out",
-        clearProps: "opacity"
-      });
-    }
+		if (window.gsap && spans.length) {
+			gsap.fromTo(output, { opacity: 0.35 }, {
+				opacity: 1,
+				duration: 0.2,
+				ease: "power1.out",
+				clearProps: "opacity"
+			});
+		}
     return;
   }
 

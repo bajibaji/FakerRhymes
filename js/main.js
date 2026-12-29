@@ -1730,9 +1730,15 @@ const devLog = (...args) => {
 
 			// 增量渲染回调：在查询过程中就先显示一波结果
 			let hasScrolled = false;
+			let lastIncrementalPaint = 0;
+			const compactViewport = window.matchMedia?.('(max-width: 768px), (pointer: coarse)').matches ?? false;
 			const handleIncremental = (incResult) => {
 				// 校验 ID，防止过时回调导致闪烁
 				if (mySearchId !== currentSearchId) return;
+				// 手机端合并高频增量回调，避免重复清空和重建结果 DOM。
+				const now = performance.now();
+				if (compactViewport && now - lastIncrementalPaint < 160) return;
+				lastIncrementalPaint = now;
 
 				// 只要收到了增量更新（哪怕是空的精确匹配结果），就解除按钮转圈状态，让用户知道后台正在查
 				setGenerateButtonsLoading(false);
@@ -2147,6 +2153,9 @@ const devLog = (...args) => {
 					});
 				}
 
+				const isCompactViewport = window.matchMedia?.('(max-width: 768px), (pointer: coarse)').matches ?? false;
+				resultsWithTier = resultsWithTier.slice(0, isCompactViewport ? 64 : 160);
+
 				const hasMeaningfulResult = resultsWithTier.some(item => item.phrase && item.phrase !== userInput);
 				if (noResultActions) {
 					const isAiMode = document.getElementById('aiMode')?.checked;
@@ -2315,8 +2324,9 @@ const devLog = (...args) => {
 				matchedResultsList.className = 'match-grid';
 				
 				let hasContent = false;
-				// 限制最多展示 200 个，防止 DOM 过多造成卡顿
-				const displayMatches = uniqueTailMatches.slice(0, 200);
+				// 移动端减少结果节点，避免滚动和布局重算压力
+				const isCompactViewport = window.matchMedia?.('(max-width: 768px), (pointer: coarse)').matches ?? false;
+				const displayMatches = uniqueTailMatches.slice(0, isCompactViewport ? 48 : 120);
 
 				displayMatches.forEach(phrase => {
 					const cleanPhrase = phrase.endsWith('*') ? phrase.slice(0, -1) : phrase;
@@ -2332,7 +2342,8 @@ const devLog = (...args) => {
 						div.textContent = displayPhrase;
 						div.dataset.length = displayPhrase.length;
 						
-						if (customSet.has(phrase)) {
+						const matchTier = getPhraseMatchTier(phrase, infos, looseness);
+						if (customSet.has(cleanPhrase)) {
 							div.classList.add('is-custom');
 							div.style.color = '#4ade80'; // 自定义词：草绿色
 							div.style.borderColor = 'rgba(74, 222, 128, 0.4)';
@@ -2352,6 +2363,19 @@ const devLog = (...args) => {
 							div.style.setProperty('--hover-border', 'rgba(244, 114, 182, 0.6)');
 							div.style.setProperty('--hover-bg', 'rgba(244, 114, 182, 0.25)');
 							div.title = '歌词语料词汇';
+						} else if (matchTier === 0) {
+							div.classList.add('tier-strict');
+							div.style.color = '#f0d18e';
+							div.title = '严格匹配 (同韵同调)';
+						} else if (matchTier === 1) {
+							div.classList.add('tier-medium');
+							div.style.color = '#cbb27a';
+							div.title = '中等匹配 (同调，韵母放宽)';
+						} else {
+							div.classList.add('tier-loose');
+							div.style.color = '#9d8b68';
+							div.style.opacity = '0.9';
+							div.title = '最松匹配 (忽略声调)';
 						}
 						div.addEventListener('click', () => {
 							copyToClipboard(displayPhrase);
@@ -2529,7 +2553,7 @@ const devLog = (...args) => {
 
 		const init = () => {
 			const goBtn = document.getElementById('go');
-			goBtn.addEventListener('click', () => {
+			goBtn.addEventListener('click', async () => {
 				const isAi = document.getElementById('aiMode')?.checked;
 				if (isAi) {
 					process();
@@ -2537,14 +2561,15 @@ const devLog = (...args) => {
 				}
 				if (window.isDictLoading) return;
 				if (!window.dictLoaded) {
-					loadDict();
+					await loadDict();
+					if (window.dictLoaded) process();
 				} else {
 					process();
 				}
 			});
 			const goStickyBtn = document.getElementById('goSticky');
 			if (goStickyBtn) {
-				goStickyBtn.addEventListener('click', () => {
+				goStickyBtn.addEventListener('click', async () => {
 					const isAi = document.getElementById('aiMode')?.checked;
 					if (isAi) {
 						const source = document.getElementById('source');
@@ -2554,7 +2579,8 @@ const devLog = (...args) => {
 					}
 					if (window.isDictLoading) return;
 					if (!window.dictLoaded) {
-						loadDict();
+						await loadDict();
+						if (window.dictLoaded) process();
 					} else {
 						const source = document.getElementById('source');
 						if (source) source.blur();
@@ -3227,8 +3253,9 @@ const devLog = (...args) => {
 				bankMap = registerBank();
 			});
 			
-			// 立即加载优化字典
-			loadDict();
+			// 按需加载词库，首屏不再自动传输 46.8MB 二进制包。
+			setDictLoadStatus('词库将在首次生成时按需加载。');
+			updateGenerateButtonState();
 
 			// 一键清空输入框逻辑
 			const clearSourceBtn = document.getElementById('clearSourceBtn');
