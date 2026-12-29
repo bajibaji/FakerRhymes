@@ -2563,6 +2563,8 @@ if (ranked.length === 0) {
 				const arr = Array.from(clean);
 				return arr.length > 0 && arr[arr.length - 1] === sourceLastChar;
 			};
+			// 主押韵结果的全局内容集合。更多匹配结果无论字数，都不能重复出现。
+			const mainResultContents = new Set([userInput]);
 
 			if (output) {
 				// 获取所有待显示的匹配结果及其等级
@@ -2636,6 +2638,9 @@ if (ranked.length === 0) {
 						if (pingzeFilter === 'ze') return tone === 3 || tone === 4;
 						return true;
 					});
+				}
+				for (const item of resultsWithTier) {
+					if (item.clean) mainResultContents.add(item.clean);
 				}
 
 				const hasMeaningfulResult = resultsWithTier.some(item => item.phrase && item.phrase !== userInput);
@@ -2731,6 +2736,7 @@ if (ranked.length === 0) {
 				const collectMatch = (phrase) => {
 					if (!phrase || seen.has(phrase)) return;
 					const clean = phrase.endsWith('*') ? phrase.slice(0, -1) : phrase;
+					if (mainResultContents.has(clean)) return;
 					const aiTier = aiTiers ? aiTiers.get(clean) : undefined;
 					let matchTier;
 					if (aiTier !== undefined) {
