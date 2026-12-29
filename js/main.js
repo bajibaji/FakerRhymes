@@ -2183,13 +2183,13 @@ const devLog = (...args) => {
 						span.style.color = '#f472b6'; // 歌词词：淡粉色
 						span.title = '歌词语料词汇';
 					} else if (item.tier === 0) {
-						span.style.color = '#d7c4ff'; // 严格：亮紫色
+						span.style.color = '#f0d18e'; // 严格：最亮香槟金
 						span.title = '严格匹配 (同韵同调)';
 					} else if (item.tier === 1) {
-						span.style.color = '#baa8df'; // 中等：亮青色
+						span.style.color = '#cbb27a'; // 中等：中亮香槟金
 						span.title = '中等匹配 (同调，韵母放宽)';
 					} else {
-						span.style.color = '#9e8cbe'; // 最松：亮灰色
+						span.style.color = '#9d8b68'; // 最松：低饱和香槟金
 						span.title = '最松匹配 (忽略声调)';
 						span.style.opacity = '0.9';
 					}
