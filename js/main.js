@@ -401,6 +401,12 @@ const devLog = (...args) => {
 
 		// 词库分片数（js/build_dict.js 按 Cloudflare 25MiB 限制切分）
 		const DICT_PART_COUNT = 3;
+		// 远程静态词库优先，查询仍然在浏览器本地执行。远程不可用时回退到当前站点资源。
+		const REMOTE_DICT_BASE_URLS = [
+			'https://game.bajibaji.party:8443/bagua-assets/fakerrhymes-dict/',
+			''
+		];
+		const DICT_FETCH_TIMEOUT_MS = 20000;
 
 		const loadDict = async () => {
 			if (window.isDictLoading) return;
@@ -420,18 +426,46 @@ const devLog = (...args) => {
 
 				setTopProgress(40);
 				
-				const partUrls = [];
-				for (let i = 1; i <= DICT_PART_COUNT; i++) {
-					partUrls.push(new URL(`dict_part${i}.bin`, window.location.href).href);
-				}
+				let bufs = null;
+				let sourceLabel = '本站';
+				let lastDictError = null;
+				for (const baseUrl of REMOTE_DICT_BASE_URLS) {
+					const source = baseUrl ? '腾讯云' : '本站';
+					try {
+						setDictLoadStatus(`正在从${source}载入词库...`);
+						const partUrls = [];
+						for (let i = 1; i <= DICT_PART_COUNT; i++) {
+							partUrls.push(baseUrl
+								? new URL(`dict_part${i}.bin`, baseUrl).href
+								: new URL(`dict_part${i}.bin`, window.location.href).href);
+						}
 
-				const responses = await Promise.all(partUrls.map(u => fetch(u)));
-				for (let i = 0; i < responses.length; i++) {
-					if (!responses[i].ok) throw new Error(`HTTP error part ${i + 1}! status: ${responses[i].status}`);
-				}
+						const responses = await Promise.all(partUrls.map(async (url) => {
+							const controller = new AbortController();
+							const timeout = setTimeout(() => controller.abort(), DICT_FETCH_TIMEOUT_MS);
+							try {
+								return await fetch(url, { cache: 'force-cache', signal: controller.signal });
+							} finally {
+								clearTimeout(timeout);
+							}
+						}));
+						for (let i = 0; i < responses.length; i++) {
+							if (!responses[i].ok) throw new Error(`HTTP error part ${i + 1}! status: ${responses[i].status}`);
+						}
 
-				setTopProgress(70);
-				const bufs = await Promise.all(responses.map(r => r.arrayBuffer()));
+						setTopProgress(70);
+						bufs = await Promise.all(responses.map(r => r.arrayBuffer()));
+						sourceLabel = source;
+						break;
+					} catch (error) {
+						lastDictError = error;
+						devLog(`词库源 ${source} 不可用，尝试下一个来源:`, error);
+					}
+				}
+				if (!bufs) {
+					throw lastDictError || new Error('没有可用的词库下载地址');
+				}
+				setDictLoadStatus(`已从${sourceLabel}取得词库，正在整理...`);
 
 				setTopProgress(85);
 				let totalLength = 0;
