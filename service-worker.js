@@ -1,5 +1,5 @@
-// Version: v2.5.1
-const CACHE_VERSION = 'v2.5.1';
+// Version: v2.6.0
+const CACHE_VERSION = 'v2.6.0';
 const CACHE_NAME = 'fakerhymes-cache-' + CACHE_VERSION;
 const APP_ROOT = new URL('./', self.location.href);
 const ASSET_PATHS = [
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(APP_ROOT.pathname)) return;
 
-  const isDictFile = url.pathname.endsWith('/dict_part1.bin') || url.pathname.endsWith('/dict_part2.bin');
+  const isDictFile = /\/dict_part\d+\.bin$/.test(url.pathname);
 
   if (isDictFile) {
     event.respondWith(

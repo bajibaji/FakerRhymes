@@ -4,24 +4,32 @@ const path = require('path');
 function main() {
     console.log('--- FakerRhymes 二进制字典编译器 ---');
 
+    // 优先使用新词库 lexicon_v4.txt（由 js/build_lexicon.js 生成）；不存在时回退旧版 dict_part1/2.txt
+    const cleanPath = process.argv[2]
+        ? path.resolve(process.argv[2])
+        : path.join(__dirname, '../原始数据/lexicon_v4.txt');
     const part1Path = path.join(__dirname, '../原始数据/dict_part1.txt');
     const part2Path = path.join(__dirname, '../原始数据/dict_part2.txt');
 
-    if (!fs.existsSync(part1Path) || !fs.existsSync(part2Path)) {
-        console.error('错误: dict_part1.txt 或 dict_part2.txt 不存在，请确保字典文件放置在项目根目录的“原始数据”文件夹中！');
+    let text;
+    if (fs.existsSync(cleanPath)) {
+        console.log('使用词库源:', cleanPath);
+        text = fs.readFileSync(cleanPath, 'utf8');
+    } else if (fs.existsSync(part1Path) && fs.existsSync(part2Path)) {
+        console.log('未找到 lexicon_v4.txt，回退到旧版原始数据...');
+        text = fs.readFileSync(part1Path, 'utf8') + '\n' + fs.readFileSync(part2Path, 'utf8');
+    } else {
+        console.error('错误: 未找到词库源文件！请先运行 node js/build_lexicon.js 生成 原始数据/lexicon_v4.txt');
         process.exit(1);
     }
-
-    console.log('读取文本词典中...');
-    const part1 = fs.readFileSync(part1Path, 'utf8');
-    const part2 = fs.readFileSync(part2Path, 'utf8');
 
     console.log('解析并转换数据中...');
     const db = new Map(); // reversed_key -> words_str
 
-    const lines = (part1 + '\n' + part2).split(/\r?\n/);
+    const lines = text.split(/\r?\n/);
     let parsedCount = 0;
-    
+    const isFirstSource = !fs.existsSync(cleanPath);
+
     for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed) continue;
@@ -135,20 +143,22 @@ function main() {
     const dictBin = Buffer.concat([header, indexBuf, keysBuf, wordsBuf]);
     const totalLength = dictBin.length;
     
-    // 均匀切分为两半
-    const halfLength = Math.ceil(totalLength / 2);
-    const binPart1 = dictBin.subarray(0, halfLength);
-    const binPart2 = dictBin.subarray(halfLength);
-
-    const outPath1 = path.join(__dirname, '../dict_part1.bin');
-    const outPath2 = path.join(__dirname, '../dict_part2.bin');
-    
-    fs.writeFileSync(outPath1, binPart1);
-    fs.writeFileSync(outPath2, binPart2);
-
-    console.log('--- 词典构建圆满成功 ---');
-    console.log(`生成分片 1: ${outPath1} (${(binPart1.length / 1024 / 1024).toFixed(2)} MB)`);
-    console.log(`生成分片 2: ${outPath2} (${(binPart2.length / 1024 / 1024).toFixed(2)} MB)`);
+    // 均匀切分为 3 片（保证每片都小于 Cloudflare Pages 的 25MiB 单文件限制）
+    const PART_COUNT = 3;
+    const partSize = Math.ceil(totalLength / PART_COUNT);
+    for (let i = 0; i < PART_COUNT; i++) {
+        const start = i * partSize;
+        const end = Math.min(totalLength, start + partSize);
+        const outPath = path.join(__dirname, `../dict_part${i + 1}.bin`);
+        fs.writeFileSync(outPath, dictBin.subarray(start, end));
+        console.log(`生成分片 ${i + 1}: ${outPath} (${((end - start) / 1024 / 1024).toFixed(2)} MB)`);
+    }
+    // 清理分片数减少时遗留的旧分片
+    for (let i = PART_COUNT + 1; i <= 5; i++) {
+        const stalePath = path.join(__dirname, `../dict_part${i}.bin`);
+        if (fs.existsSync(stalePath)) fs.unlinkSync(stalePath);
+    }
+    console.log(`分片数: ${PART_COUNT}`);
     console.log(`总合并大小: ${(totalLength / 1024 / 1024).toFixed(2)} MB`);
     console.log(`索引大小: ${(indexSize / 1024 / 1024).toFixed(2)} MB`);
     console.log(`Keys 大小: ${(keysOffset / 1024 / 1024).toFixed(2)} MB`);

@@ -374,6 +374,9 @@ const devLog = (...args) => {
 			return results;
 		}
 
+		// 词库分片数（js/build_dict.js 按 Cloudflare 25MiB 限制切分）
+		const DICT_PART_COUNT = 3;
+
 		const loadDict = async () => {
 			if (window.isDictLoading) return;
 			window.isDictLoading = true;
@@ -392,26 +395,28 @@ const devLog = (...args) => {
 
 				setTopProgress(40);
 				
-				const fetchUrl1 = new URL('dict_part1.bin', window.location.href).href;
-				const fetchUrl2 = new URL('dict_part2.bin', window.location.href).href;
-				
-				const [response1, response2] = await Promise.all([
-					fetch(fetchUrl1),
-					fetch(fetchUrl2)
-				]);
-				
-				if (!response1.ok) throw new Error(`HTTP error part 1! status: ${response1.status}`);
-				if (!response2.ok) throw new Error(`HTTP error part 2! status: ${response2.status}`);
-				
+				const partUrls = [];
+				for (let i = 1; i <= DICT_PART_COUNT; i++) {
+					partUrls.push(new URL(`dict_part${i}.bin`, window.location.href).href);
+				}
+
+				const responses = await Promise.all(partUrls.map(u => fetch(u)));
+				for (let i = 0; i < responses.length; i++) {
+					if (!responses[i].ok) throw new Error(`HTTP error part ${i + 1}! status: ${responses[i].status}`);
+				}
+
 				setTopProgress(70);
-				const buf1 = await response1.arrayBuffer();
-				const buf2 = await response2.arrayBuffer();
-				
+				const bufs = await Promise.all(responses.map(r => r.arrayBuffer()));
+
 				setTopProgress(85);
-				const totalLength = buf1.byteLength + buf2.byteLength;
+				let totalLength = 0;
+				for (const b of bufs) totalLength += b.byteLength;
 				const combinedArray = new Uint8Array(totalLength);
-				combinedArray.set(new Uint8Array(buf1), 0);
-				combinedArray.set(new Uint8Array(buf2), buf1.byteLength);
+				let offset = 0;
+				for (const b of bufs) {
+					combinedArray.set(new Uint8Array(b), offset);
+					offset += b.byteLength;
+				}
 				
 				setTopProgress(95);
 				dictBuffer = combinedArray.buffer;
@@ -708,27 +713,10 @@ const devLog = (...args) => {
 			return map;
 		};
 
-		const thirteenTracks = [
-			{ name: '发花辙', finals: ['a', 'ia', 'ua'] },
-			{ name: '梭波辙', finals: ['o', 'e', 'uo'] },
-			{ name: '乜斜辙', finals: ['ie', 'ue', 've'] },
-			{ name: '言前辙', finals: ['an', 'ian', 'uan', 'van'] },
-			{ name: '人辰辙-深', finals: ['en', 'un'] },
-			{ name: '人辰辙-亲', finals: ['in', 'vn'] },
-			{ name: '江阳辙', finals: ['ang', 'iang', 'uang'] },
-			{ name: '中东辙', finals: ['eng', 'ing', 'ong', 'iong'] },
-			{ name: '一七辙', finals: ['i', 'v', 'er', 'i-flat', 'i-retro'] },
-			{ name: '姑苏辙', finals: ['u'] },
-			{ name: '怀来辙', finals: ['ai', 'uai'] },
-			{ name: '灰堆辙', finals: ['ei', 'ui', 'uei'] },
-			{ name: '遥条辙', finals: ['ao', 'iao'] },
-			{ name: '油求辙', finals: ['ou', 'iu', 'iou'] }
-		];
-
-		// 松紧分级：
-		// 0（严格）：同韵同调（区分平翘舌、前后鼻音）
-		// 1（中等）：同调，但韵母放宽（不分平翘舌，不分前后鼻音）
-		// 2（最松）：韵母放宽（同上），且不限制声调
+		// 松紧分级（v2.6 规则）：
+		// 0（严格）：逐字押韵 —— 同韵母、同声调（i / i-flat / i-retro 视为同韵）
+		// 1（中等）：逐字押韵 —— 同声调，前后鼻音 + 平翘舌放宽
+		// 2（最松）：只押最后一个字 —— 末字同韵（同中等放宽）、同声调，前面字不限
 		const getLoosenessTier = (value) => {
 			if (value >= 0.67) return 2;
 			if (value >= 0.34) return 1;
@@ -775,25 +763,24 @@ const devLog = (...args) => {
 			if (validInfos.length === 0) return null;
 			
 			const tier = getLoosenessTier(looseness);
-			const allowToneRelax = tier >= 2;
-			
+			const isLooseTier = tier >= 2;
+
 			// 生成所有可能的查询键变体
-			const generateQueryKeys = (infos) => {
+			// Tier 2 最松：只按最后一个字查询（末字放宽韵母 + 同声调）
+			const generateQueryKeys = (targetInfos) => {
 				const keys = [];
 				const MAX_COMBINATIONS = 2000;
+				const matchInfos = tier >= 2 ? targetInfos.slice(-1) : targetInfos;
 
 				const recurse = (index, current) => {
 					if (keys.length >= MAX_COMBINATIONS) return;
-					if (index === infos.length) {
+					if (index === matchInfos.length) {
 						keys.push(current.join('_'));
 						return;
 					}
-					const info = infos[index];
-					// Tier 2: 所有字都允许声调放宽（因为只处理最后两个字，组合数可控）
-					// Tier 0/1: 必须严格匹配声调
-					const toneVariants = allowToneRelax ? [1,2,3,4] : [info.tone];
-
-					// 获取该韵母的所有变体（无需 legacyKeyMap 扩展，v1 旧键已迁移）
+					const info = matchInfos[index];
+					// 三档都必须声调一致（最松为末字同调）
+					const toneVariants = [info.tone];
 					const finVariants = buildFinalVariants(info.fin, tier);
 
 					for (const fin of finVariants) {
@@ -829,11 +816,48 @@ const devLog = (...args) => {
 			// 批量查询所有变体
 			const variantKeys = Array.from(queryVariantSet);
 			
+			// Tier 2 最松：只看末字时命中量极大（可能数十万），用蓄水池抽样限制各长度桶的规模，避免渲染卡顿
+			const LOOSE_SAMPLE_CAPS = { same: 160, more: 120, less: 24 };
+			const looseBuckets = isLooseTier ? {
+				same: { items: [], sampleSet: new Set(), count: 0 },
+				more: { items: [], sampleSet: new Set(), count: 0 },
+				less: { items: [], sampleSet: new Set(), count: 0 }
+			} : null;
+
 			let matchAddCount = 0;
 			// 辅助：向 matchedByWordCount 插入一条结果
-			const addMatch = (phrase) => {
+			const addMatch = (phrase, forceInclude = false) => {
 				const lastCode = phrase.charCodeAt(phrase.length - 1);
 				const phraseLen = lastCode === 42 ? phrase.length - 1 : phrase.length;
+				if (looseBuckets) {
+					const kind = phraseLen === sourceLength ? 'same' : (phraseLen > sourceLength ? 'more' : 'less');
+					const bucket = looseBuckets[kind];
+					if (bucket.sampleSet.has(phrase)) return;
+					bucket.count++;
+					const cap = LOOSE_SAMPLE_CAPS[kind];
+					if (forceInclude) {
+						// 自定义词库：直接纳入样本
+						bucket.sampleSet.add(phrase);
+						bucket.items.push(phrase);
+						matchAddCount++;
+						return;
+					}
+					if (bucket.items.length < cap) {
+						bucket.sampleSet.add(phrase);
+						bucket.items.push(phrase);
+						matchAddCount++;
+					} else {
+						const j = Math.floor(Math.random() * bucket.count);
+						if (j < cap) {
+							const removed = bucket.items[j];
+							bucket.sampleSet.delete(removed);
+							bucket.items[j] = phrase;
+							bucket.sampleSet.add(phrase);
+							matchAddCount++;
+						}
+					}
+					return;
+				}
 				let set = matchedByWordCount[phraseLen];
 				if (!set) { set = new Set(); matchedByWordCount[phraseLen] = set; }
 				const before = set.size;
@@ -879,6 +903,12 @@ const devLog = (...args) => {
 			// 立即渲染第一批结果（精确匹配）
 			const getCategorized = () => {
 				const res = { sameLength: [], moreLengths: [], lessLength: [] };
+				if (looseBuckets) {
+					appendAll(res.sameLength, looseBuckets.same.items);
+					appendAll(res.moreLengths, looseBuckets.more.items);
+					appendAll(res.lessLength, looseBuckets.less.items);
+					return res;
+				}
 				for (const lenKey in matchedByWordCount) {
 					const l = Number(lenKey);
 					const set = matchedByWordCount[lenKey];
@@ -906,7 +936,7 @@ const devLog = (...args) => {
 							const resStr = wasmModule.query_suffix_batch(suffixes);
 							if (resStr) {
 								scanPhrases(resStr, phrase => {
-									if (phrase.length > sourceLength) addMatch(phrase);
+									if (tier >= 2 || phrase.length > sourceLength) addMatch(phrase);
 								});
 							}
 devLog(`[Tier ${tier}] WASM 后缀匹配完成`);
@@ -927,7 +957,7 @@ devLog(`[Tier ${tier}] WASM 后缀匹配完成`);
 									for (const wordsStr of wordsStrList) {
 										const phrases = wordsStr.split(',');
 										for (const phrase of phrases) {
-											if (phrase.length > sourceLength) {
+											if (tier >= 2 || phrase.length > sourceLength) {
 												addMatch(phrase);
 											}
 										}
@@ -953,7 +983,7 @@ devLog(`[Tier ${tier}] WASM 后缀匹配完成`);
 							for (const wordsStr of wordsStrList) {
 								const phrases = wordsStr.split(',');
 								for (const phrase of phrases) {
-									if (phrase.length > sourceLength) {
+									if (tier >= 2 || phrase.length > sourceLength) {
 										addMatch(phrase);
 											}
 										}
@@ -994,9 +1024,9 @@ devLog(`[Tier ${tier}] WASM 后缀匹配完成`);
 									const matchLen = Math.min(phraseInfos.length, infos.length);
 									const relevantPhraseInfos = phraseInfos.slice(-matchLen);
 
-									// 构造用于匹配的 key
+									// 构造用于匹配的 key（最松档只比对最后一个字）
 									const phraseKeyParts = relevantPhraseInfos.map(info => `${info.fin}${info.tone}`);
-									const phraseKey = phraseKeyParts.join('_');
+									const phraseKey = (tier >= 2 ? phraseKeyParts.slice(-1) : phraseKeyParts).join('_');
 
 									// 生成查询条件在该长度下的 key 集合（同一 matchLen 复用）
 									let targetVariantSet = targetSetCache.get(matchLen);
@@ -1014,7 +1044,7 @@ devLog(`[Tier ${tier}] WASM 后缀匹配完成`);
 
 									const encodedPhraseKey = encodeKey(phraseKey);
 									if (targetVariantSet.has(encodedPhraseKey)) {
-										addMatch(phrase);
+										addMatch(phrase, true);
 									}
 								}
 							}
@@ -1107,120 +1137,141 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 	window.toInfo = toInfo;
 	window.queryDict = queryDict;
 
+		// 韵母合流规则（v2.6）：
+		//   严格：同韵母同声调（i / i-flat / i-retro 区分平翘舌，各自独立）
+		//   中等：在严格基础上，前后鼻音放宽（只合并 an↔ang、en↔eng、in↔ing）
+		//         且平翘舌放宽（i / i-flat / i-retro 互通）
+		//   注意：ian/iang、uan/uang 主元音听感差异大（天≠香、关≠光），不合并
+		const I_FAMILY = ['i', 'i-flat', 'i-retro'];
+		const NASAL_RELAX_MAP = {
+			'an': ['an', 'ang'], 'ang': ['ang', 'an'],
+			'en': ['en', 'eng'], 'eng': ['eng', 'en'],
+			'in': ['in', 'ing'], 'ing': ['ing', 'in']
+		};
+
 		// 韵母变体缓存：buildFinalVariants 在逐词匹配中被反复调用
 		const finalVariantsCache = new Map();
 		const buildFinalVariants = (fin, tier) => {
-			const cacheKey = tier + '|' + fin;
+			const relax = tier >= 1;
+			const cacheKey = (relax ? 1 : 0) + '|' + fin;
 			const cached = finalVariantsCache.get(cacheKey);
 			if (cached) return cached;
 
 			let result;
-			// Tier 0: 严格模式，完全匹配
-			if (tier === 0) {
-				// 数据文件使用 plain i 编码，detectFinal 区分了 i-flat/i-retro
-				// 三个 i 变体在押韵上等价，必须互相匹配才能查到结果
-				if (fin === 'i-flat' || fin === 'i-retro' || fin === 'i') {
-					result = ['i', 'i-flat', 'i-retro'];
-				} else {
-					result = [fin];
-				}
+			if (relax && (fin === 'i-flat' || fin === 'i-retro' || fin === 'i')) {
+				// 中等/最松：平翘舌放宽（zi / zhi / ji 的 i 韵互通）
+				result = I_FAMILY;
+			} else if (relax && NASAL_RELAX_MAP[fin]) {
+				result = NASAL_RELAX_MAP[fin];
 			} else {
-				// Tier 1 & 2: 以十三辙为单位放宽韵母匹配
-				// 十三辙是传统中文押韵体系，辙内韵母相互押韵
-				// 不使用前后鼻音合并（如 an+ang、en+eng），因为它们在标准押韵中不通押
-				const track = thirteenTracks.find(t => t.finals.includes(fin));
-				result = track ? track.finals : [fin];
+				result = [fin];
 			}
 			finalVariantsCache.set(cacheKey, result);
 			return result;
 		};
 
-		// 检查候选短语是否逐字匹配源词的韵脚，并返回匹配等级 (0: strict, 1: medium, 2: loose, -1: mismatch)
-		// 先为源词每个位置构建「韵母|声调 → 匹配等级」查表，再逐字查表；结果按 source + tierLimit + 短语缓存
+		// 候选字与源词的匹配等级：0 严格 / 1 中等 / -1 不匹配
+		// 支持多音字（任一读音满足即可）；结果按 sourceInfos + 放宽等级 + 位置 + 字缓存
 		let phraseTierCache = new Map();
-		let sourceAllowedCache = new WeakMap();
+		let sourceCharCache = new WeakMap();
 		const clearPhraseTierCache = () => {
 			phraseTierCache = new Map();
-			sourceAllowedCache = new WeakMap();
+			sourceCharCache = new WeakMap();
 		};
 
-		const getSourceAllowed = (sourceInfos, tierLimit) => {
-			let byTier = sourceAllowedCache.get(sourceInfos);
+		const getSourceCharMaps = (sourceInfos, tierLimit) => {
+			let byTier = sourceCharCache.get(sourceInfos);
 			if (!byTier) {
 				byTier = new Map();
-				sourceAllowedCache.set(sourceInfos, byTier);
+				sourceCharCache.set(sourceInfos, byTier);
 			}
-			let allowed = byTier.get(tierLimit);
-			if (allowed) return allowed;
-
-			allowed = [];
-			for (let i = 0; i < sourceInfos.length; i++) {
-				const src = sourceInfos[i] || {};
-				const map = new Map();
-				if (src.fin && src.fin !== '-') {
-					// 由低到高写入，同一 key 保留更低（更严格）的等级
-					const write = (finList, tone, tier) => {
-						for (let j = 0; j < finList.length; j++) {
-							const key = finList[j] + '|' + tone;
-							if (!map.has(key)) map.set(key, tier);
-						}
-					};
-					if (tierLimit >= 0) write(buildFinalVariants(src.fin, 0), src.tone, 0);
-					if (tierLimit >= 1) write(buildFinalVariants(src.fin, 1), src.tone, 1);
-					if (tierLimit >= 2) {
-						const allFinals = buildFinalVariants(src.fin, 2);
-						for (let j = 0; j < allFinals.length; j++) {
-							for (let tone = 1; tone <= 4; tone++) {
-								const key = allFinals[j] + '|' + tone;
-								if (!map.has(key)) map.set(key, 2);
-							}
-						}
-					}
-				}
-				allowed.push(map);
+			let maps = byTier.get(tierLimit);
+			if (!maps) {
+				maps = sourceInfos.map(() => new Map());
+				byTier.set(tierLimit, maps);
 			}
-			byTier.set(tierLimit, allowed);
-			return allowed;
+			return maps;
 		};
 
+		const getCharTier = (srcInfo, char, tierLimit, cache) => {
+			const cached = cache.get(char);
+			if (cached !== undefined) return cached;
+			let best = -1;
+			if (srcInfo && srcInfo.fin && srcInfo.fin !== '-') {
+				const srcTone = Number(srcInfo.tone);
+				const strictFinals = buildFinalVariants(srcInfo.fin, 0);
+				const relaxedFinals = tierLimit >= 1 ? buildFinalVariants(srcInfo.fin, 1) : strictFinals;
+				const candidates = getPolyphonicCandidates(char);
+				for (let i = 0; i < candidates.length; i++) {
+					const cand = candidates[i];
+					if (Number(cand.tone) !== srcTone) continue;
+					let t = -1;
+					if (strictFinals.includes(cand.fin)) t = 0;
+					else if (tierLimit >= 1 && relaxedFinals.includes(cand.fin)) t = 1;
+					if (t !== -1 && (best === -1 || t < best)) {
+						best = t;
+						if (best === 0) break;
+					}
+				}
+			}
+			cache.set(char, best);
+			return best;
+		};
+
+		// 检查候选短语与源词的匹配等级：
+		//   tierLimit 0/1：逐字比较末尾 min(词长, 源长) 个字（0 严格 / 1 中等放宽）
+		//   tierLimit 2（最松）：只比较最后一个字（中等放宽韵母 + 同声调），命中返回 2
 		const getPhraseMatchTier = (phrase, sourceInfos, looseness) => {
 			if (typeof phrase !== 'string') return -1;
 			const cleanPhrase = phrase.endsWith('*') ? phrase.slice(0, -1) : phrase;
 			const tierLimit = getLoosenessTier(looseness);
+			const chars = Array.from(cleanPhrase);
+			if (chars.length === 0) return -1;
 
 			let byTier = phraseTierCache.get(sourceInfos);
 			if (!byTier) {
 				byTier = new Map();
 				phraseTierCache.set(sourceInfos, byTier);
 			}
+			const srcLen = sourceInfos.length;
+
+			if (tierLimit >= 2) {
+				let tailMap = byTier.get('tail');
+				if (!tailMap) {
+					tailMap = new Map();
+					byTier.set('tail', tailMap);
+				}
+				const tailChar = chars[chars.length - 1];
+				const cachedTail = tailMap.get(tailChar);
+				if (cachedTail !== undefined) return cachedTail;
+				const maps = getSourceCharMaps(sourceInfos, 1);
+				const t = getCharTier(sourceInfos[srcLen - 1], tailChar, 1, maps[srcLen - 1]);
+				const result = t === -1 ? -1 : 2;
+				tailMap.set(tailChar, result);
+				return result;
+			}
+
 			let phraseMap = byTier.get(tierLimit);
 			if (!phraseMap) {
 				phraseMap = new Map();
 				byTier.set(tierLimit, phraseMap);
 			}
-			// 只比较短语末尾 len 个字（len = min(短语字数, 源词字数)），
-			// 因此缓存键可以收缩为「末尾 srcLen 字」，不同长度但同尾的词共享同一结果
-			const srcLen = sourceInfos.length;
+			// 只比较短语末尾 len 个字（len = min(短语字数, 源词字数)）
 			const tailKey = cleanPhrase.length > srcLen ? cleanPhrase.slice(-srcLen) : cleanPhrase;
 			const cached = phraseMap.get(tailKey);
 			if (cached !== undefined) return cached;
 
-			const allowed = getSourceAllowed(sourceInfos, tierLimit);
-			const chars = Array.from(cleanPhrase);
+			const maps = getSourceCharMaps(sourceInfos, tierLimit);
 			const len = Math.min(chars.length, srcLen);
 			const srcOffset = srcLen - len;
 			const phraseOffset = chars.length - len;
 			let maxTierFound = 0;
 			let result = 0;
-
 			for (let i = 0; i < len; i++) {
-				const pInfo = toInfo(chars[phraseOffset + i]);
-				if (!pInfo || !pInfo.fin || pInfo.fin === '-') { result = -1; break; }
-				const t = allowed[srcOffset + i].get(pInfo.fin + '|' + pInfo.tone);
-				if (t === undefined) { result = -1; break; }
+				const t = getCharTier(sourceInfos[srcOffset + i], chars[phraseOffset + i], tierLimit, maps[srcOffset + i]);
+				if (t === -1) { result = -1; break; }
 				if (t > maxTierFound) maxTierFound = t;
 			}
-
 			if (result !== -1) result = maxTierFound;
 			phraseMap.set(tailKey, result);
 			return result;
@@ -1233,40 +1284,15 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 
 		const pickFromMap = (fin, originalTone, looseness, forceTone = null) => {
 			const tier = getLoosenessTier(looseness);
-			
-			// 对于特殊标记的韵母，不进行扩展
-			let finalsToTry;
-			if (fin.includes('-')) {
-				finalsToTry = [fin];
-			} else {
-				finalsToTry = buildFinalVariants(fin, tier);
-			}
-
-			let targetTones = [];
-			if (forceTone !== null) {
-				targetTones = [Number(forceTone)];
-			} else {
-				// Tier 2: 所有声调
-				// Tier 0/1: 严格声调
-				if (tier >= 2) {
-					targetTones = [1, 2, 3, 4];
-				} else {
-					targetTones = [originalTone];
-				}
-			}
-
+			const finalsToTry = buildFinalVariants(fin, tier);
+			// 三档都要求声调一致（最松也是末字/单字同调）
+			const targetTones = forceTone !== null ? [Number(forceTone)] : [originalTone];
 			const candidates = [];
 			for (const f of finalsToTry) {
 				for (const t of targetTones) {
 					appendAll(candidates, bankMap.get(`${f}-${t}`) || []);
 				}
 			}
-
-			// 如果最松档且没有结果，才尝试忽略声调
-			if (candidates.length === 0 && tier >= 2 && !forceTone) {
-				// 已经在上面处理了所有声调，这里不需要额外逻辑，除非 bankMap 缺失
-			}
-
 			if (candidates.length === 0) return null;
 			return candidates[Math.floor(Math.random() * candidates.length)];
 		};
@@ -1530,8 +1556,8 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 		const AI_REQUEST_TIMEOUT_MS = 45000;
 		const AI_TIER_RULES = [
 			'（严格）候选词每个字都必须与输入词对应位置的字同韵母、同声调，平翘舌、前后鼻音都要分清',
-			'（中等）候选词每个字都必须与输入词对应位置的字同声调，韵母可放宽到同一辙（十三辙通押）',
-			'（最松）候选词每个字与输入词对应位置的字韵母相近或同辙即可，声调不限'
+			'（中等）候选词每个字都必须与输入词对应位置的字同声调，前后鼻音、平翘舌可放宽',
+			'（最松）只要求候选词最后一个字与输入词最后一个字同韵母、同声调（前后鼻音、平翘舌可放宽），前面字不限'
 		];
 		const AI_NOISE_WORDS = new Set([
 			'同字数', '同字数词', '更多字数', '更多字数词', '更少字数', '更少字数词',
@@ -2432,6 +2458,14 @@ if (ranked.length === 0) {
 			const badges = document.getElementById('badges');
 			const noResultActions = document.getElementById('noResultActions');
 			const aiTiers = dictResult?.aiTiers instanceof Map ? dictResult.aiTiers : null;
+			// 同字韵（候选词末字与输入词末字相同）价值最低，排序时统一垫底
+			const sourceCharsForTail = Array.from(userInput || '');
+			const sourceLastChar = sourceCharsForTail.length ? sourceCharsForTail[sourceCharsForTail.length - 1] : '';
+			const isSameTailChar = (clean) => {
+				if (!sourceLastChar) return false;
+				const arr = Array.from(clean);
+				return arr.length > 0 && arr[arr.length - 1] === sourceLastChar;
+			};
 
 			if (output) {
 				// 获取所有待显示的匹配结果及其等级
@@ -2470,10 +2504,15 @@ if (ranked.length === 0) {
 					}
 				}
 
-				// 3. 排序 (按等级 0 -> 1 -> 2)，自定义词优先
+				// 3. 排序：自定义词优先 → 非同字韵优先（同末字垫底）→ 歌词词优先 → 等级 0 -> 1 -> 2
 				resultsWithTier.sort((a, b) => {
 					if (a.isCustom && !b.isCustom) return -1;
 					if (!a.isCustom && b.isCustom) return 1;
+
+					const aSameTail = !a.isCustom && isSameTailChar(a.clean);
+					const bSameTail = !b.isCustom && isSameTailChar(b.clean);
+					if (aSameTail !== bSameTail) return aSameTail ? 1 : -1;
+
 					if (a.isCustom && b.isCustom) return a.tier - b.tier;
 
 					// 歌词词优先
@@ -2527,10 +2566,10 @@ if (ranked.length === 0) {
 						title = '严格匹配 (同韵同调)';
 					} else if (item.tier === 1) {
 						color = '#cbb27a'; // 中等：中亮香槟金
-						title = '中等匹配 (同调，韵母放宽)';
+						title = '中等匹配 (同调，鼻音/平翘舌放宽)';
 					} else {
 						color = '#9d8b68'; // 最松：低饱和香槟金
-						title = '最松匹配 (忽略声调)';
+						title = '最松匹配 (只押末字)';
 						extra = ';opacity:0.9';
 					}
 					const displayTitle = item.isAi ? ('AI 生成 · ' + title) : title;
@@ -2625,8 +2664,8 @@ if (ranked.length === 0) {
 				const groupedByLenAndTail = new Map();
 				const shortMatches = [];
 				moreMatches.forEach(item => {
-					if (item.isAi || item.clean.length < 2) {
-						// AI 词保留全部结果，不参与“同尾随机只留一个”的去重
+					if (item.isAi || item.clean.length < 2 || tierLimit >= 2) {
+						// AI 词 / 单字 / 最松档（只押末字、已抽样）保留全部结果，不参与“同尾随机只留一个”的去重
 						shortMatches.push(item);
 					} else {
 						const tail = item.clean.slice(-2);
@@ -2645,10 +2684,15 @@ if (ranked.length === 0) {
 					filteredMatches.push(items[Math.floor(Math.random() * items.length)]);
 				});
 
-				// 按字数排序，自定义词优先
+				// 排序：自定义词优先 → 非同字韵优先（同末字垫底）→ 歌词词优先 → 按字数
 				filteredMatches.sort((a, b) => {
 					if (a.isCustom && !b.isCustom) return -1;
 					if (!a.isCustom && b.isCustom) return 1;
+
+					const aSameTail = !a.isCustom && isSameTailChar(a.clean);
+					const bSameTail = !b.isCustom && isSameTailChar(b.clean);
+					if (aSameTail !== bSameTail) return aSameTail ? 1 : -1;
+
 					if (a.isCustom && b.isCustom) return a.clean.length - b.clean.length;
 
 					// 歌词词优先
@@ -2672,7 +2716,7 @@ if (ranked.length === 0) {
 					let cls = 'match-item';
 					let style = '';
 					let title = '';
-					const tierLabel = matchTier === 0 ? '严格匹配 (同韵同调)' : matchTier === 1 ? '中等匹配 (同调，韵母放宽)' : '最松匹配 (忽略声调)';
+					const tierLabel = matchTier === 0 ? '严格匹配 (同韵同调)' : matchTier === 1 ? '中等匹配 (同调，鼻音/平翘舌放宽)' : '最松匹配 (只押末字)';
 					if (isAi) {
 						cls += ' is-ai';
 						style = 'color:' + (matchTier === 0 ? '#f0d18e' : matchTier === 1 ? '#cbb27a' : '#9d8b68') + ';' + (matchTier === 2 ? 'opacity:0.9;' : '');
@@ -2692,11 +2736,11 @@ if (ranked.length === 0) {
 					} else if (matchTier === 1) {
 						cls += ' tier-medium';
 						style = 'color:#cbb27a;';
-						title = '中等匹配 (同调，韵母放宽)';
+						title = '中等匹配 (同调，鼻音/平翘舌放宽)';
 					} else {
 						cls += ' tier-loose';
 						style = 'color:#9d8b68;opacity:0.9;';
-						title = '最松匹配 (忽略声调)';
+						title = '最松匹配 (只押末字)';
 					}
 					listHtmlParts.push('<div class="' + cls + '" data-length="' + cleanPhrase.length + '"' + (isAi ? ' data-ai="1"' : '') + ' style="' + style + '" title="' + title + '">' + escapeHtml(cleanPhrase) + '</div>');
 					hasContent = true;
