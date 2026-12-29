@@ -39,7 +39,7 @@
 			<span class="spotlight-glow" aria-hidden="true"></span>
 				<div class="panel-head"
 					style="display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; margin-bottom: 10px;">
-					<label for="source">请输入要押韵的词语：</label>
+					<label for="source"><span class="section-index">01</span>请输入要押韵的词语：</label>
 					<a class="btn ghost small" href="custom.html"><i class="ri-file-list-3-line"></i>自定义词库</a>
 				</div>
 				<div class="input-history-layout" style="position: relative;">
@@ -59,7 +59,7 @@
 					<div class="go-row" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
 						<button class="btn star-border" id="go"><span class="star-orbit" aria-hidden="true"></span><span class="btn-text">生成押韵</span><span class="spinner" aria-hidden="true"></span></button>
 					</div>
-					<label class="small" style="margin-top: 10px;">韵脚宽松度</label>
+					<label class="small generation-label" style="margin-top: 10px;"><span class="section-index">02</span>选择生成方式</label>
 					<div class="segmented-control" id="loosenessSelector">
 						<button type="button" class="segment-btn active" data-value="0">严格</button>
 						<button type="button" class="segment-btn" data-value="0.5">中等</button>
@@ -113,7 +113,7 @@
 
 			<section class="panel spotlight-surface" id="resultsPanel">
 				<span class="spotlight-glow" aria-hidden="true"></span>
-				<div class="section-title"><span><i class="ri-quill-pen-line"></i>生成结果</span><span class="section-caption">匹配词会按韵脚相关度排列</span></div>
+				<div class="section-title"><span><i class="ri-mic-line"></i>生成结果</span><span class="section-caption">匹配词会按韵脚相关度排列</span></div>
 				<div id="queryStatus" class="query-status" style="display: none;" aria-live="polite"></div>
 				<div class="output" id="output"></div>
 				<div class="badge-row" id="badges"></div>
