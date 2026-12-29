@@ -100,19 +100,6 @@
 			});
 		}
 
-		document.querySelectorAll('[data-mobile-nav]').forEach((tab) => {
-			tab.addEventListener('click', () => {
-				document.querySelectorAll('.mobile-zone-tab').forEach((item) => item.classList.toggle('is-active', item === tab));
-				const target = tab.dataset.mobileNav;
-				if (target === 'mine') {
-					if (helpTrigger) helpTrigger.click();
-					return;
-				}
-				const section = target === 'search' ? document.querySelector('.search-panel') : document.getElementById('resultsPanel');
-				if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-				if (target === 'write') source.focus({ preventScroll: true });
-			});
-		});
 	};
 
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initMobileUi);
