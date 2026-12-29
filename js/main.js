@@ -613,6 +613,12 @@ const devLog = (...args) => {
 				// 其他声母（b, p, m, d, t, n, l, j, q, x, y）保持为 'i'
 			}
 			// -------------------------------------------
+
+			// --- 油求辙归一 ---
+			// iu（九 jiu / 流 liu / 秋 qiu / 牛 niu …）与 ou（手 shou / 口 kou / 油 you …）在词库编码里同为 g，
+			// 但前端逐字校验比较的是 fin 名，必须归一成同一个名字，否则会被判为不匹配而过滤掉（查得到却显示不出来）
+			if (rest === 'iu' || rest === 'iou') rest = 'ou';
+			// -----------------
 			
 			// 如果没有韵母（比如 m, n, ng 自成音节），返回原拼音作为韵母
 			if (!rest) return { initial, final: normalizedP };
@@ -841,12 +847,21 @@ const devLog = (...args) => {
 			// 批量查询所有变体
 			const variantKeys = Array.from(queryVariantSet);
 			
-			// Tier 2 最松：只看末字时命中量极大（可能数十万），用蓄水池抽样限制各长度桶的规模，避免渲染卡顿
+			// Tier 2 最松：只看末字时命中量极大（可能数十万），限制各长度桶的规模，避免渲染卡顿
+			// 抽样规则：有常用度的词按等级优先保留（等级高的先留），无常用度的词只用于补位（蓄水池随机）
 			const LOOSE_SAMPLE_CAPS = { same: 160, more: 120, less: 24 };
+			const createLooseBucket = () => ({
+				byLevel: Array.from({ length: 16 }, () => []), // 0-15 常用度等级各自的候选
+				levelCounts: new Uint32Array(16),
+				plain: [],          // 无常用度的词（蓄水池随机）
+				plainCount: 0,
+				forced: [],         // 自定义词库，必留
+				sampleSet: new Set()
+			});
 			const looseBuckets = isLooseTier ? {
-				same: { items: [], sampleSet: new Set(), count: 0 },
-				more: { items: [], sampleSet: new Set(), count: 0 },
-				less: { items: [], sampleSet: new Set(), count: 0 }
+				same: createLooseBucket(),
+				more: createLooseBucket(),
+				less: createLooseBucket()
 			} : null;
 
 			let matchAddCount = 0;
@@ -868,27 +883,31 @@ const devLog = (...args) => {
 					const kind = phraseLen === sourceLength ? 'same' : (phraseLen > sourceLength ? 'more' : 'less');
 					const bucket = looseBuckets[kind];
 					if (bucket.sampleSet.has(phrase)) return;
-					bucket.count++;
+					bucket.sampleSet.add(phrase);
+					matchAddCount++;
 					const cap = LOOSE_SAMPLE_CAPS[kind];
 					if (forceInclude) {
-						// 自定义词库：直接纳入样本
-						bucket.sampleSet.add(phrase);
-						bucket.items.push(phrase);
-						matchAddCount++;
+						// 自定义词库：直接纳入样本（不受上限限制）
+						bucket.forced.push(phrase);
 						return;
 					}
-					if (bucket.items.length < cap) {
-						bucket.sampleSet.add(phrase);
-						bucket.items.push(phrase);
-						matchAddCount++;
+					const level = freqInfo ? freqInfo.level : -1;
+					if (level >= 0) {
+						// 常用词：按等级保留，等级高的优先；同级内蓄水池随机，保证多样性
+						const arr = bucket.byLevel[level];
+						const cnt = ++bucket.levelCounts[level];
+						if (arr.length < cap) arr.push(phrase);
+						else {
+							const j = Math.floor(Math.random() * cnt);
+							if (j < cap) arr[j] = phrase;
+						}
 					} else {
-						const j = Math.floor(Math.random() * bucket.count);
-						if (j < cap) {
-							const removed = bucket.items[j];
-							bucket.sampleSet.delete(removed);
-							bucket.items[j] = phrase;
-							bucket.sampleSet.add(phrase);
-							matchAddCount++;
+						// 无常用度的词：蓄水池随机，只有在常用词不够填满样本时才会被展示
+						const cnt = ++bucket.plainCount;
+						if (bucket.plain.length < cap) bucket.plain.push(phrase);
+						else {
+							const j = Math.floor(Math.random() * cnt);
+							if (j < cap) bucket.plain[j] = phrase;
 						}
 					}
 					return;
@@ -939,9 +958,18 @@ const devLog = (...args) => {
 			const getCategorized = () => {
 				const res = { sameLength: [], moreLengths: [], lessLength: [] };
 				if (looseBuckets) {
-					appendAll(res.sameLength, looseBuckets.same.items);
-					appendAll(res.moreLengths, looseBuckets.more.items);
-					appendAll(res.lessLength, looseBuckets.less.items);
+					const collect = (bucket, cap, target) => {
+						for (let i = 0; i < bucket.forced.length; i++) target.push(bucket.forced[i]);
+						let remain = cap;
+						for (let lv = 15; lv >= 0 && remain > 0; lv--) {
+							const arr = bucket.byLevel[lv];
+							for (let i = 0; i < arr.length && remain > 0; i++) { target.push(arr[i]); remain--; }
+						}
+						for (let i = 0; i < bucket.plain.length && remain > 0; i++) { target.push(bucket.plain[i]); remain--; }
+					};
+					collect(looseBuckets.same, LOOSE_SAMPLE_CAPS.same, res.sameLength);
+					collect(looseBuckets.more, LOOSE_SAMPLE_CAPS.more, res.moreLengths);
+					collect(looseBuckets.less, LOOSE_SAMPLE_CAPS.less, res.lessLength);
 					return res;
 				}
 				for (const lenKey in matchedByWordCount) {
@@ -2541,15 +2569,10 @@ if (ranked.length === 0) {
 					}
 				}
 
-				// 3. 排序：自定义词优先 → 非同字韵优先（同末字垫底）→ 押韵等级 0→1→2 → 常用词优先 → 歌词词优先
+				// 3. 排序：自定义词优先 → 押韵等级 0→1→2 → 常用词优先 → 非同字韵优先（同末字垫底）→ 歌词词优先
 				resultsWithTier.sort((a, b) => {
 					if (a.isCustom && !b.isCustom) return -1;
 					if (!a.isCustom && b.isCustom) return 1;
-
-					const aSameTail = !a.isCustom && isSameTailChar(a.clean);
-					const bSameTail = !b.isCustom && isSameTailChar(b.clean);
-					if (aSameTail !== bSameTail) return aSameTail ? 1 : -1;
-
 					if (a.isCustom && b.isCustom) return a.tier - b.tier;
 
 					// 押韵等级优先（严格 > 中等 > 最松）
@@ -2557,6 +2580,10 @@ if (ranked.length === 0) {
 
 					// 常用词优先（常用度等级高的排前面）
 					if (a.freq !== b.freq) return b.freq - a.freq;
+
+					const aSameTail = isSameTailChar(a.clean);
+					const bSameTail = isSameTailChar(b.clean);
+					if (aSameTail !== bSameTail) return aSameTail ? 1 : -1;
 
 					// 歌词词优先
 					if (a.isLyric !== b.isLyric) return a.isLyric ? -1 : 1;
@@ -2704,19 +2731,19 @@ if (ranked.length === 0) {
 					for (let i = 0; i < dictResult.lessLength.length; i++) collectMatch(dictResult.lessLength[i]);
 				}
 
-				// 排序：自定义词优先 → 非同字韵优先（同末字垫底）→ 常用词优先 → 歌词词优先 → 字少优先
+				// 排序：自定义词优先 → 常用词优先 → 非同字韵优先（同末字垫底）→ 歌词词优先 → 字少优先
 				// 注意：先排序再去重，保证“同长度同尾2字”分组里留下的是排序最靠前的那个（常用 / 更合适），而不是随机一个
 				moreMatches.sort((a, b) => {
 					if (a.isCustom && !b.isCustom) return -1;
 					if (!a.isCustom && b.isCustom) return 1;
 					if (a.isCustom && b.isCustom) return a.clean.length - b.clean.length;
 
+					// 常用词优先（常用度等级高的排前面）
+					if (a.freq !== b.freq) return b.freq - a.freq;
+
 					const aSameTail = isSameTailChar(a.clean);
 					const bSameTail = isSameTailChar(b.clean);
 					if (aSameTail !== bSameTail) return aSameTail ? 1 : -1;
-
-					// 常用词优先（常用度等级高的排前面）
-					if (a.freq !== b.freq) return b.freq - a.freq;
 
 					// 歌词词优先
 					if (a.isLyric !== b.isLyric) return a.isLyric ? -1 : 1;
