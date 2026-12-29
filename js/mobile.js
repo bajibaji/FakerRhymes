@@ -3,6 +3,13 @@
 	'use strict';
 
 	const initMobileUi = () => {
+		const version = document.querySelector('meta[name="application-version"]')?.content;
+		if (version) {
+			document.title = `废壳韵脚生成器 v${version}`;
+			document.querySelectorAll('[data-version-label]').forEach((label) => {
+				label.textContent = `v${version} · 网页版`;
+			});
+		}
 		const source = document.getElementById('source');
 		const go = document.getElementById('go');
 		if (!source || !go) return;
