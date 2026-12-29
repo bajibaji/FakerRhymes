@@ -22,6 +22,7 @@
 		const rhymeHint = document.getElementById('mobileRhymeHint');
 		const setMobileMode = (button, group) => {
 			const value = String(button.dataset.looseness);
+			if (button.dataset.preset) document.body.dataset.rhymePreset = button.dataset.preset;
 			const original = originalModes.find((item) => item.dataset.value === value);
 			if (original) original.click();
 			structureButtons.forEach((item) => item.classList.toggle('is-active', group === 'structure' && item === button));

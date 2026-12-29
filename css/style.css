@@ -3475,7 +3475,7 @@ textarea:focus, input:focus, select:focus { border-color: var(--champagne) !impo
     box-shadow: inset 0 -2px 0 var(--champagne);
   }
   .mobile-structure-grid button.is-active small { color: var(--champagne); }
-  .mobile-rhyme-preferences { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .mobile-rhyme-preferences { display: none; }
   .mobile-rhyme-preferences button { min-height: 34px; padding: 0 3px; font-size: 11px; }
   .search-panel .generation-label,
   .search-panel #loosenessSelector { display: none !important; }

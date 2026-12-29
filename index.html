@@ -70,14 +70,14 @@
 				<div class="mobile-rhyme-tools" aria-label="押韵分类">
 					<div class="mobile-rhyme-tools-head">
 						<strong>押韵结构</strong>
-						<span id="mobileRhymeHint">按尾字范围选择</span>
+						<span id="mobileRhymeHint">选择找词方式</span>
 					</div>
 					<div class="mobile-structure-grid" id="mobileStructureSelector">
-						<button type="button" data-looseness="1"><b>单押</b><small>尾字</small></button>
-						<button type="button" data-looseness="0.5"><b>双押</b><small>末两字</small></button>
-						<button type="button" data-looseness="0"><b>三押</b><small>逐字准</small></button>
-						<button type="button" data-looseness="0"><b>多押</b><small>全句准</small></button>
-						<button type="button" data-looseness="0.5"><b>混押</b><small>灵感扩展</small></button>
+						<button type="button" data-preset="tail" data-looseness="1"><b>尾字押</b><small>单个韵脚</small></button>
+						<button type="button" data-preset="continuous" data-looseness="0"><b>连续押</b><small>原词严格</small></button>
+						<button type="button" data-preset="multi" data-looseness="0"><b>多字押</b><small>逐字对齐</small></button>
+						<button type="button" data-preset="long" data-looseness="1"><b>长词联想</b><small>更多长词</small></button>
+						<button type="button" data-preset="mixed" data-looseness="0.5"><b>混合联想</b><small>适度放宽</small></button>
 					</div>
 					<div class="mobile-rhyme-preferences" id="mobileRhymePreferences">
 						<button type="button" data-looseness="0">韵母精准</button>
