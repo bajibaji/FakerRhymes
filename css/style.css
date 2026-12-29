@@ -3075,3 +3075,25 @@ input[type="text"]:focus {
 	main { gap: 10px; }
 	textarea { min-height: 112px; }
 }
+
+/* Open Props semantic mapping */
+:root {
+	--radius: var(--radius-3);
+	--ui-gap: var(--size-3);
+	--ui-pad: var(--size-5);
+	--ui-border: var(--border-size-1) solid var(--border);
+	--ui-transition: var(--duration-2) var(--ease-3);
+}
+
+.shell { border-radius: var(--radius-3) !important; }
+.panel { border-radius: var(--radius-3) !important; padding: var(--ui-pad); }
+main { gap: var(--size-4); }
+.controls, .header-meta, .no-result-btn-row { gap: var(--ui-gap); }
+.btn, .segmented-control, textarea, input[type="text"], .history-side { border-radius: var(--radius-2) !important; }
+.btn, .segment-btn, .history-item, .match-item { transition-duration: var(--duration-2); transition-timing-function: var(--ease-3); }
+.history-side, textarea, input[type="text"] { box-shadow: var(--shadow-2) !important; }
+
+@media (max-width: 768px) {
+	.panel { padding: var(--size-4) var(--size-3) !important; }
+	main { gap: var(--size-3); }
+}
