@@ -23,6 +23,28 @@ function main() {
         process.exit(1);
     }
 
+    // 常用度等级表（由 js/build_freq.js 生成）：word -> 等级 0-15，数值越大越常用
+    // 编译时把等级写成词条后缀（如 "梦想~8"），前端解析后用于“常用词优先排序”，不改变二进制结构
+    const freqPath = path.join(__dirname, '../原始数据/word_freq.tsv');
+    const wordFreqLevels = new Map();
+    if (fs.existsSync(freqPath)) {
+        const freqText = fs.readFileSync(freqPath, 'utf8');
+        for (const line of freqText.split(/\r?\n/)) {
+            if (!line) continue;
+            const tab = line.indexOf('\t');
+            if (tab === -1) continue;
+            const word = line.slice(0, tab).trim();
+            const score = parseInt(line.slice(tab + 1), 10);
+            if (!word || !isFinite(score)) continue;
+            wordFreqLevels.set(word, Math.min(15, Math.max(0, score >> 4)));
+        }
+        console.log(`常用度表: ${wordFreqLevels.size} 个词（来自 原始数据/word_freq.tsv）`);
+    } else {
+        console.warn('未找到 原始数据/word_freq.tsv，本次编译不写入常用度标记（可先运行 node js/build_freq.js 生成）');
+    }
+    const FREQ_CHARS = '0123456789abcdef';
+    const hasFreq = wordFreqLevels.size > 0;
+
     console.log('解析并转换数据中...');
     const db = new Map(); // reversed_key -> words_str
 
@@ -68,6 +90,7 @@ function main() {
     const indexEntries = []; // 保存每个 entry 的元数据
     let totalWordsCount = 0;
     let lyricWordsCount = 0;
+    let markedWordsCount = 0;
 
     for (const reversedKey of sortedKeys) {
         let wordsStr = db.get(reversedKey);
@@ -81,6 +104,17 @@ function main() {
             if (w.endsWith('*')) {
                 lyricWordsCount++;
             }
+        }
+
+        // 给常用词追加常用度后缀：如 "梦想~8"、歌词词 "胸怀梦想*~7"（后缀固定为 ~ + 一位十六进制）
+        if (hasFreq) {
+            wordList = wordList.map((w) => {
+                const base = w.endsWith('*') ? w.slice(0, -1) : w;
+                const level = wordFreqLevels.get(base);
+                if (level === undefined) return w;
+                markedWordsCount++;
+                return w + '~' + FREQ_CHARS[level];
+            });
         }
 
         const cleanWordsStr = wordList.join(',');
@@ -165,6 +199,7 @@ function main() {
     console.log(`Words 大小: ${(wordsOffset / 1024 / 1024).toFixed(2)} MB`);
     console.log(`总词语数: ${totalWordsCount}`);
     console.log(`歌词词语数: ${lyricWordsCount}`);
+    console.log(`带常用度标记词数: ${markedWordsCount}`);
 }
 
 main();

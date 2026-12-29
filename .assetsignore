@@ -1,0 +1,17 @@
+# 以下文件只在本地开发 / 构建时使用，不需要上传到 Cloudflare Pages 静态资源（格式同 .gitignore）
+原始数据/
+.agents/
+.serena/
+.roo/
+.vscode/
+.github/
+node_modules/
+plans/
+wasm-search/
+*.md
+screenshot.png
+js/build_lexicon.js
+js/build_freq.js
+js/build_dict.js
+js/benchmark_node.js
+js/service-worker.js

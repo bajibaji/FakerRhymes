@@ -3,3 +3,5 @@ node_modules/*
 .github
 .roo
 .vscode
+.serena
+原始数据/

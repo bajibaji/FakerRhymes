@@ -55,6 +55,24 @@ const devLog = (...args) => {
 			}
 		};
 
+		// 常用度标记：词库编译时会给常用词追加后缀，如 "梦想~8"、歌词词 "胸怀梦想*~7"（~ 后一位十六进制 = 常用度等级 0-15）
+		// 在结果入库(addMatch)时统一剥离标记并记入 wordFreqLevels，后续流程只看到干净的词条
+		const FREQ_MARK_CODE = 126; // '~'
+		const parseFreqMarker = (raw) => {
+			const n = raw.length;
+			if (n < 3 || raw.charCodeAt(n - 2) !== FREQ_MARK_CODE) return null;
+			const c = raw.charCodeAt(n - 1);
+			let level;
+			if (c >= 48 && c <= 57) level = c - 48;          // 0-9
+			else if (c >= 97 && c <= 102) level = c - 87;    // a-f
+			else return null;
+			return { token: raw.slice(0, n - 2), level };
+		};
+		const tokenLength = (raw) => {
+			const parsed = parseFreqMarker(raw);
+			return parsed ? parsed.token.length : raw.length;
+		};
+
 		const showToast = (msg) => {
 			let toast = document.getElementById('toast-tip');
 			if (!toast) {
@@ -290,6 +308,13 @@ const devLog = (...args) => {
 		let indexView = null; // Uint32Array
 		let keysArray = null; // Uint8Array
 		let wordsArray = null; // Uint8Array
+
+		// 词条(含 * 标记) -> 常用度等级 0-15（越大越常用）；由查询结果里的 ~x 后缀解析得到
+		const wordFreqLevels = new Map();
+		const getWordFreqLevel = (phrase) => {
+			const lv = wordFreqLevels.get(phrase);
+			return lv === undefined ? -1 : lv;
+		};
 
 		let wasmModule = null;
 		let isWasmEnabled = false;
@@ -826,7 +851,17 @@ const devLog = (...args) => {
 
 			let matchAddCount = 0;
 			// 辅助：向 matchedByWordCount 插入一条结果
-			const addMatch = (phrase, forceInclude = false) => {
+			const addMatch = (rawPhrase, forceInclude = false) => {
+				// 先剥离常用度后缀（如 "梦想~8" -> "梦想"），并记录常用度等级供排序使用
+				let phrase = rawPhrase;
+				const freqInfo = parseFreqMarker(phrase);
+				if (freqInfo) {
+					phrase = freqInfo.token;
+					if (!wordFreqLevels.has(phrase)) {
+						if (wordFreqLevels.size > 300000) wordFreqLevels.clear();
+						wordFreqLevels.set(phrase, freqInfo.level);
+					}
+				}
 				const lastCode = phrase.charCodeAt(phrase.length - 1);
 				const phraseLen = lastCode === 42 ? phrase.length - 1 : phrase.length;
 				if (looseBuckets) {
@@ -936,7 +971,7 @@ const devLog = (...args) => {
 							const resStr = wasmModule.query_suffix_batch(suffixes);
 							if (resStr) {
 								scanPhrases(resStr, phrase => {
-									if (tier >= 2 || phrase.length > sourceLength) addMatch(phrase);
+									if (tier >= 2 || tokenLength(phrase) > sourceLength) addMatch(phrase);
 								});
 							}
 devLog(`[Tier ${tier}] WASM 后缀匹配完成`);
@@ -957,7 +992,7 @@ devLog(`[Tier ${tier}] WASM 后缀匹配完成`);
 									for (const wordsStr of wordsStrList) {
 										const phrases = wordsStr.split(',');
 										for (const phrase of phrases) {
-											if (tier >= 2 || phrase.length > sourceLength) {
+											if (tier >= 2 || tokenLength(phrase) > sourceLength) {
 												addMatch(phrase);
 											}
 										}
@@ -983,7 +1018,7 @@ devLog(`[Tier ${tier}] WASM 后缀匹配完成`);
 							for (const wordsStr of wordsStrList) {
 								const phrases = wordsStr.split(',');
 								for (const phrase of phrases) {
-									if (tier >= 2 || phrase.length > sourceLength) {
+									if (tier >= 2 || tokenLength(phrase) > sourceLength) {
 										addMatch(phrase);
 											}
 										}
@@ -2474,7 +2509,9 @@ if (ranked.length === 0) {
 				const makeResult = (phrase, tier, isAi = false) => {
 					const isLyric = phrase.endsWith('*');
 					const clean = isLyric ? phrase.slice(0, -1) : phrase;
-					return { phrase, clean, tier, isLyric, isCustom: !isAi && customSet.has(clean), isAi };
+					// 常用度等级：越大越常用；未打标 / AI 词为 -1
+					const freq = isAi ? -1 : getWordFreqLevel(phrase);
+					return { phrase, clean, tier, isLyric, isCustom: !isAi && customSet.has(clean), isAi, freq };
 				};
 
 				// 1. 处理主结果 (text)
@@ -2504,7 +2541,7 @@ if (ranked.length === 0) {
 					}
 				}
 
-				// 3. 排序：自定义词优先 → 非同字韵优先（同末字垫底）→ 歌词词优先 → 等级 0 -> 1 -> 2
+				// 3. 排序：自定义词优先 → 非同字韵优先（同末字垫底）→ 押韵等级 0→1→2 → 常用词优先 → 歌词词优先
 				resultsWithTier.sort((a, b) => {
 					if (a.isCustom && !b.isCustom) return -1;
 					if (!a.isCustom && b.isCustom) return 1;
@@ -2515,11 +2552,16 @@ if (ranked.length === 0) {
 
 					if (a.isCustom && b.isCustom) return a.tier - b.tier;
 
-					// 歌词词优先
-					if (a.isLyric && !b.isLyric) return -1;
-					if (!a.isLyric && b.isLyric) return 1;
+					// 押韵等级优先（严格 > 中等 > 最松）
+					if (a.tier !== b.tier) return a.tier - b.tier;
 
-					return a.tier - b.tier;
+					// 常用词优先（常用度等级高的排前面）
+					if (a.freq !== b.freq) return b.freq - a.freq;
+
+					// 歌词词优先
+					if (a.isLyric !== b.isLyric) return a.isLyric ? -1 : 1;
+
+					return 0;
 				});
 
 				// 4. 应用平仄过滤
@@ -2646,7 +2688,9 @@ if (ranked.length === 0) {
 						matchTier,
 						isLyric,
 						isAi: aiTier !== undefined,
-						isCustom: aiTier === undefined && customSet.has(clean)
+						isCustom: aiTier === undefined && customSet.has(clean),
+						// 常用度等级：越大越常用；未打标 / AI 词为 -1
+						freq: aiTier === undefined ? getWordFreqLevel(phrase) : -1
 					});
 				};
 
@@ -2660,47 +2704,41 @@ if (ranked.length === 0) {
 					for (let i = 0; i < dictResult.lessLength.length; i++) collectMatch(dictResult.lessLength[i]);
 				}
 
-				// 用户要求：更多匹配结果中，同长度且结尾2个字相同的词只能随机保留一个
-				const groupedByLenAndTail = new Map();
-				const shortMatches = [];
-				moreMatches.forEach(item => {
-					if (item.isAi || item.clean.length < 2 || tierLimit >= 2) {
-						// AI 词 / 单字 / 最松档（只押末字、已抽样）保留全部结果，不参与“同尾随机只留一个”的去重
-						shortMatches.push(item);
-					} else {
-						const tail = item.clean.slice(-2);
-						const groupKey = item.clean.length + '_' + tail;
-						let group = groupedByLenAndTail.get(groupKey);
-						if (!group) {
-							group = [];
-							groupedByLenAndTail.set(groupKey, group);
-						}
-						group.push(item);
-					}
-				});
-
-				const filteredMatches = shortMatches.slice();
-				groupedByLenAndTail.forEach(items => {
-					filteredMatches.push(items[Math.floor(Math.random() * items.length)]);
-				});
-
-				// 排序：自定义词优先 → 非同字韵优先（同末字垫底）→ 歌词词优先 → 按字数
-				filteredMatches.sort((a, b) => {
+				// 排序：自定义词优先 → 非同字韵优先（同末字垫底）→ 常用词优先 → 歌词词优先 → 字少优先
+				// 注意：先排序再去重，保证“同长度同尾2字”分组里留下的是排序最靠前的那个（常用 / 更合适），而不是随机一个
+				moreMatches.sort((a, b) => {
 					if (a.isCustom && !b.isCustom) return -1;
 					if (!a.isCustom && b.isCustom) return 1;
-
-					const aSameTail = !a.isCustom && isSameTailChar(a.clean);
-					const bSameTail = !b.isCustom && isSameTailChar(b.clean);
-					if (aSameTail !== bSameTail) return aSameTail ? 1 : -1;
-
 					if (a.isCustom && b.isCustom) return a.clean.length - b.clean.length;
 
+					const aSameTail = isSameTailChar(a.clean);
+					const bSameTail = isSameTailChar(b.clean);
+					if (aSameTail !== bSameTail) return aSameTail ? 1 : -1;
+
+					// 常用词优先（常用度等级高的排前面）
+					if (a.freq !== b.freq) return b.freq - a.freq;
+
 					// 歌词词优先
-					if (a.isLyric && !b.isLyric) return -1;
-					if (!a.isLyric && b.isLyric) return 1;
+					if (a.isLyric !== b.isLyric) return a.isLyric ? -1 : 1;
 
 					return a.clean.length - b.clean.length;
 				});
+
+				// 更多匹配结果中，同长度且结尾2个字相同的词只保留一个
+				// （AI 词 / 单字 / 最松档已抽样的情况除外）；保留排序最靠前的那个，结果可复现
+				const filteredMatches = [];
+				const seenLenTail = new Set();
+				for (let i = 0; i < moreMatches.length; i++) {
+					const item = moreMatches[i];
+					if (item.isAi || item.clean.length < 2 || tierLimit >= 2) {
+						filteredMatches.push(item);
+						continue;
+					}
+					const groupKey = item.clean.length + '_' + item.clean.slice(-2);
+					if (seenLenTail.has(groupKey)) continue;
+					seenLenTail.add(groupKey);
+					filteredMatches.push(item);
+				}
 
 				matchedResultsList.innerHTML = '';
 				matchedResultsList.className = 'match-grid';

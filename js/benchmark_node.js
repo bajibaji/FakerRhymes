@@ -5,20 +5,23 @@ const { performance } = require('perf_hooks');
 function main() {
     console.log('=== FakerRhymes 二进制检索性能跑分基准测试 ===');
 
-    const binPath1 = path.join(__dirname, '../dict_part1.bin');
-    const binPath2 = path.join(__dirname, '../dict_part2.bin');
-    if (!fs.existsSync(binPath1) || !fs.existsSync(binPath2)) {
-        console.error('错误: dict_part1.bin 或 dict_part2.bin 不存在，请先运行 node js/build_dict.js 生成词典二进制包！');
+    const partPaths = fs.readdirSync(path.join(__dirname, '..'))
+        .filter((name) => /^dict_part\d+\.bin$/.test(name))
+        .sort((a, b) => parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10))
+        .map((name) => path.join(__dirname, '..', name));
+    if (partPaths.length === 0) {
+        console.error('错误: 未找到 dict_part*.bin，请先运行 node js/build_dict.js 生成词典二进制包！');
         process.exit(1);
     }
 
-    const buf1 = fs.readFileSync(binPath1);
-    const buf2 = fs.readFileSync(binPath2);
-    
-    const totalLength = buf1.length + buf2.length;
+    const bufs = partPaths.map((p) => fs.readFileSync(p));
+    const totalLength = bufs.reduce((sum, b) => sum + b.length, 0);
     const combined = Buffer.alloc(totalLength);
-    buf1.copy(combined, 0);
-    buf2.copy(combined, buf1.length);
+    let writeOffset = 0;
+    for (const b of bufs) {
+        b.copy(combined, writeOffset);
+        writeOffset += b.length;
+    }
     
     const dictBuffer = combined.buffer.slice(combined.byteOffset, combined.byteOffset + combined.byteLength);
     const header = new DataView(dictBuffer, 0, 24);
