@@ -150,25 +150,15 @@ function triggerResultAnimation(isIncremental = false) {
 
   // 手机端 / 减少动态：不做逐词模糊和位移动画，直接显示结果，只有整体淡入
   if (lightweight) {
-    const spans = Array.from(output.querySelectorAll("span"));
-    spans.forEach(el => {
-      el.style.display = "inline-block";
-      el.dataset.shown = "true";
-    });
-    if (matchedList) {
-      matchedList.querySelectorAll(".match-item").forEach(el => {
-        el.style.display = "inline-block";
-        el.dataset.shown = "true";
+    // CSS 已保证 .output span 为 inline-block；不再对数以千计的节点逐个写 display/dataset
+    if (window.gsap && output.firstChild) {
+      gsap.fromTo(output, { opacity: 0.35 }, {
+        opacity: 1,
+        duration: 0.2,
+        ease: "power1.out",
+        clearProps: "opacity"
       });
     }
-		if (window.gsap && spans.length) {
-			gsap.fromTo(output, { opacity: 0.35 }, {
-				opacity: 1,
-				duration: 0.2,
-				ease: "power1.out",
-				clearProps: "opacity"
-			});
-		}
     return;
   }
 
@@ -221,15 +211,23 @@ function triggerResultAnimation(isIncremental = false) {
 // 停止并清理正在运行的动画
 function stopAllRhymeAnimations() {
   if (!window.gsap) return;
+  const lightweight = isMobileOrCoarse() || prefersReducedMotion();
   const output = document.getElementById("output");
   if (output) {
-    const allSpans = Array.from(output.querySelectorAll("span"));
-    gsap.killTweensOf(allSpans);
+    if (lightweight) {
+      // 轻量模式下只对 output 容器做过淡入，无需遍历上千个 span 节点
+      gsap.killTweensOf(output);
+    } else {
+      const allSpans = Array.from(output.querySelectorAll("span"));
+      gsap.killTweensOf(allSpans);
+    }
   }
-  const matchedList = document.getElementById("matchedResultsList");
-  if (matchedList) {
-    const allItems = Array.from(matchedList.querySelectorAll(".match-item"));
-    gsap.killTweensOf(allItems);
+  if (!lightweight) {
+    const matchedList = document.getElementById("matchedResultsList");
+    if (matchedList) {
+      const allItems = Array.from(matchedList.querySelectorAll(".match-item"));
+      gsap.killTweensOf(allItems);
+    }
   }
 }
 
