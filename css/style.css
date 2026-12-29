@@ -208,6 +208,58 @@ textarea:focus, input:focus, select:focus { border-color: var(--champagne) !impo
 .modal, .modal-content { background: var(--surface-2) !important; border-color: var(--line) !important; color: var(--ink-strong) !important; }
 .modal-header { border-color: var(--line) !important; }
 .modal h3, .settings-group label { color: var(--champagne-bright) !important; }
+
+/* 移动端仅优化操作密度，沿用原有深色与香槟金视觉。 */
+.quick-searches { display: none; }
+
+@media (max-width: 768px) {
+	.quick-searches {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin: 10px 0 0;
+		overflow-x: auto;
+		padding: 1px 0 3px;
+		scrollbar-width: none;
+	}
+	.quick-searches::-webkit-scrollbar { display: none; }
+	.quick-searches-label { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+	.quick-chip {
+		min-height: 36px;
+		flex: 0 0 auto;
+		padding: 0 13px;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: #17191d;
+		color: #c8cbd0;
+		font-size: 13px;
+	}
+	.quick-chip:active,
+	.quick-chip:focus-visible { border-color: var(--champagne); color: var(--champagne-bright); background: #202328; }
+	.search-panel .settings-control { display: none !important; }
+	.input-history-layout #source { min-height: 84px !important; }
+	.output {
+		display: flex;
+		flex-wrap: wrap;
+		align-content: flex-start;
+		gap: 8px;
+	}
+	.output span {
+		margin: 0 !important;
+		padding: 8px 11px;
+		border: 1px solid rgba(227, 201, 142, .28);
+		border-radius: 10px;
+		background: rgba(201, 168, 106, .09);
+		color: #e3c98e !important;
+		font-size: 15px;
+		line-height: 1.2;
+	}
+	.output.notice { display: block; }
+	.more-results-section:not(.has-results) { display: none !important; }
+	.more-results-section.has-results { display: block !important; }
+	.more-results-section .match-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+	.more-results-section .match-item { min-height: 40px; }
+}
 #go { box-shadow: none !important; }
 .input-history-layout #source { border-color: var(--line) !important; }
 .fin-input:focus, .tone-select:focus { border-color: var(--champagne) !important; background: var(--surface-3) !important; box-shadow: 0 0 0 2px rgba(201, 168, 106, .14) !important; }

@@ -158,10 +158,9 @@ const devLog = (...args) => {
 
 
 		const cdnList = [
+			'./pinyin-pro.js',
 			'https://unpkg.com/pinyin-pro@3.27.0/dist/index.js',
 			'https://cdn.jsdelivr.net/npm/pinyin-pro@3.27.0/dist/index.js',
-			// 如果需要本地备用，将 pinyin-pro.umd.js 放在同目录并取消下一行注释
-			// './pinyin-pro.umd.js'
 		];
 
 		const loadScriptSeq = (list, cb) => {
@@ -3794,13 +3793,6 @@ if (ranked.length === 0) {
 					helpModalOverlay.classList.remove('active');
 					helpModalOverlay.setAttribute('aria-hidden', 'true');
 				}
-			}
-
-			// 首次访问自动弹出使用说明
-			const HELP_SHOWN_KEY = 'fakerrhymes_help_shown';
-			if (!localStorage.getItem(HELP_SHOWN_KEY)) {
-				toggleHelpModal(true);
-				localStorage.setItem(HELP_SHOWN_KEY, '1');
 			}
 
 			helpTriggerBtn.addEventListener('click', () => toggleHelpModal(true));

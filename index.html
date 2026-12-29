@@ -15,7 +15,7 @@
 	<link rel="icon" type="image/svg+xml" href="icon.svg" />
 	<link rel="manifest" href="manifest.json" />
 	<link rel="stylesheet" href="css/open-props.tokens.css?v=1.0.0" />
-	<link rel="stylesheet" href="css/style.css?v=2.7.3" />
+	<link rel="stylesheet" href="css/style.css?v=2.7.4" />
 </head>
 
 <body>
@@ -36,7 +36,7 @@
 		</header>
 
 		<main>
-			<section class="panel spotlight-surface">
+			<section class="panel spotlight-surface search-panel">
 			<span class="spotlight-glow" aria-hidden="true"></span>
 				<div class="panel-head"
 					style="display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; margin-bottom: 10px;">
@@ -55,6 +55,14 @@
 						<div class="history-list" id="historyList"></div>
 					</aside>
 				</div>
+				<div class="quick-searches" aria-label="快捷查询">
+					<span class="quick-searches-label">试试</span>
+					<button type="button" class="quick-chip" data-quick-word="你好">你好</button>
+					<button type="button" class="quick-chip" data-quick-word="梦想">梦想</button>
+					<button type="button" class="quick-chip" data-quick-word="宇宙">宇宙</button>
+					<button type="button" class="quick-chip" data-quick-word="自由">自由</button>
+					<button type="button" class="quick-chip" data-quick-word="未来">未来</button>
+				</div>
  
 				<div class="controls" style="display: flex; flex-direction: column; gap: 1px; margin-top: 12px;">
 					<div class="go-row" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
@@ -64,7 +72,7 @@
 					<div class="segmented-control" id="loosenessSelector">
 						<button type="button" class="segment-btn active" data-value="0">严格</button>
 						<button type="button" class="segment-btn" data-value="0.5">中等</button>
-						<button type="button" class="segment-btn" data-value="1">最松</button>
+						<button type="button" class="segment-btn" data-value="1">押尾字</button>
 					</div>
 					<input type="hidden" id="looseness" value="0.0" />
  
@@ -89,7 +97,7 @@
 					</div>
 				</div>
  
-				<div class="controls"
+				<div class="controls settings-control"
 					style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px;">
 					<div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
 						<div style="display: flex; align-items: center; gap: 8px;">
@@ -130,7 +138,7 @@
 
 		</main>
 
-		<section class="panel spotlight-surface">
+		<section class="panel spotlight-surface tone-panel">
 			<span class="spotlight-glow" aria-hidden="true"></span>
 			<label style="margin-bottom: 14px;">音调选择</label>
 			<table>
@@ -146,7 +154,7 @@
 			</table>
 		</section>
 
-		<section class="panel spotlight-surface">
+		<section class="panel spotlight-surface more-results-section">
 			<span class="spotlight-glow" aria-hidden="true"></span>
 			<div id="matchedResults"
 				style="padding: 16px; background: rgba(251, 191, 36, 0.05); border: 1px solid var(--border); border-radius: 12px; display: none;">
@@ -292,7 +300,8 @@
 		onerror="console.warn('GSAP CDN加载失败')"></script>
 
 	<script src="./js/animations.js?v=2.7.3" defer></script>
-	<script src="./js/main.js?v=2.7.3" defer></script>
+	<script src="./js/main.js?v=2.7.4" defer></script>
+	<script src="./js/mobile.js?v=1.0.1" defer></script>
 	<script>
 		if ('serviceWorker' in navigator && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
 			window.addEventListener('load', () => {
