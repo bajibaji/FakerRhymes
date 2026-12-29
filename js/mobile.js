@@ -42,7 +42,7 @@
 		};
 		structureButtons.forEach((button) => button.addEventListener('click', () => setMobileMode(button, 'structure')));
 		preferenceButtons.forEach((button) => button.addEventListener('click', () => setMobileMode(button, 'preference')));
-		if (structureButtons.length) setMobileMode(structureButtons.find((item) => item.dataset.looseness === '0') || structureButtons[0], 'structure');
+		if (structureButtons.length) setMobileMode(structureButtons.find((item) => item.dataset.preset === 'tone') || structureButtons[0], 'structure');
 
 		// 将原来的更多匹配结果并入当前模式的结果池。
 		const moreResults = document.querySelector('.more-results-section');
@@ -60,7 +60,7 @@
 				if (preset === 'continuous') return;
 				const sourceLength = Array.from(source.value.trim()).length;
 				const sourceItems = [...matchedResultsList.querySelectorAll('.match-item')];
-				const items = preset === 'long'
+				const items = (preset === 'long' || preset === 'mixed')
 					? sourceItems.filter((item) => Number(item.dataset.length || 0) > sourceLength)
 					: sourceItems;
 				items.forEach((item) => {

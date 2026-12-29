@@ -787,11 +787,21 @@ const devLog = (...args) => {
 			return 0;
 		};
 
+		// 移动端五种押韵结构共用原有词库，只改变匹配范围和声调要求。
+		const getRhymeProfile = () => {
+			const mode = document.body?.dataset?.rhymePreset || 'tone';
+			if (mode === 'tail') return { mode, tier: 2, toneStrict: true, onlyLong: false };
+			if (mode === 'continuous') return { mode, tier: 0, toneStrict: false, onlyLong: false };
+			if (mode === 'long') return { mode, tier: 0, toneStrict: false, onlyLong: true };
+			if (mode === 'mixed') return { mode, tier: 2, toneStrict: true, onlyLong: true };
+			return { mode: 'tone', tier: 0, toneStrict: true, onlyLong: false };
+		};
+
 		// legacyKeyMap 已在 v2/v3 编码迁移中废弃，v1 旧键不再存在于数据库中
 
 		// 从字典查询拼音组合对应的词组（新算法）
 		// 使用最后两个字的韵脚为查询条件，返回所有相关匹配
-		const queryDict = async (infos, looseness, onIncrementalUpdate = null, searchId = 0) => {
+		const queryDict = async (infos, looseness, onIncrementalUpdate = null, searchId = 0, profile = getRhymeProfile()) => {
 			if (!infos || infos.length === 0) return null;
 
 			// 降级查询缓存：避免对同一 infos 集重复执行昂贵的数据库查询
@@ -826,7 +836,7 @@ const devLog = (...args) => {
 			const validInfos = queryInfos.filter(info => info.fin && info.fin !== '-');
 			if (validInfos.length === 0) return null;
 			
-			const tier = getLoosenessTier(looseness);
+			const tier = profile.tier;
 			const isLooseTier = tier >= 2;
 
 			// 生成所有可能的查询键变体
@@ -844,7 +854,7 @@ const devLog = (...args) => {
 					}
 					const info = matchInfos[index];
 					// 三档都必须声调一致（最松为末字同调）
-					const toneVariants = [info.tone];
+					const toneVariants = profile.toneStrict ? [info.tone] : [0, 1, 2, 3, 4];
 					const finVariants = buildFinalVariants(info.fin, tier);
 
 					for (const fin of finVariants) {
@@ -1171,7 +1181,7 @@ devLog(`[Tier ${tier}] WASM 后缀匹配完成`);
 				if (queryDict._degradeCache.has(cacheKey)) {
 					shorterResult = queryDict._degradeCache.get(cacheKey);
 				} else {
-					shorterResult = await queryDict(shorterInfos, looseness);
+				shorterResult = await queryDict(shorterInfos, looseness, null, 0, profile);
 					queryDict._degradeCache.set(cacheKey, shorterResult);
 				}
 				
@@ -1275,22 +1285,24 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 			sourceCharCache = new WeakMap();
 		};
 
-		const getSourceCharMaps = (sourceInfos, tierLimit) => {
+		const getSourceCharMaps = (sourceInfos, tierLimit, toneStrict = true) => {
 			let byTier = sourceCharCache.get(sourceInfos);
 			if (!byTier) {
 				byTier = new Map();
 				sourceCharCache.set(sourceInfos, byTier);
 			}
-			let maps = byTier.get(tierLimit);
+			const cacheKey = `${tierLimit}|${toneStrict ? 1 : 0}`;
+			let maps = byTier.get(cacheKey);
 			if (!maps) {
 				maps = sourceInfos.map(() => new Map());
-				byTier.set(tierLimit, maps);
+				byTier.set(cacheKey, maps);
 			}
 			return maps;
 		};
 
-		const getCharTier = (srcInfo, char, tierLimit, cache) => {
-			const cached = cache.get(char);
+		const getCharTier = (srcInfo, char, tierLimit, cache, toneStrict = true) => {
+			const cacheKey = `${char}|${toneStrict ? 1 : 0}`;
+			const cached = cache.get(cacheKey);
 			if (cached !== undefined) return cached;
 			let best = -1;
 			if (srcInfo && srcInfo.fin && srcInfo.fin !== '-') {
@@ -1300,7 +1312,7 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 				const candidates = getPolyphonicCandidates(char);
 				for (let i = 0; i < candidates.length; i++) {
 					const cand = candidates[i];
-					if (Number(cand.tone) !== srcTone) continue;
+					if (toneStrict && Number(cand.tone) !== srcTone) continue;
 					let t = -1;
 					if (strictFinals.includes(cand.fin)) t = 0;
 					else if (tierLimit >= 1 && relaxedFinals.includes(cand.fin)) t = 1;
@@ -1310,14 +1322,14 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 					}
 				}
 			}
-			cache.set(char, best);
+			cache.set(cacheKey, best);
 			return best;
 		};
 
 		// 检查候选短语与源词的匹配等级：
 		//   tierLimit 0/1：逐字比较末尾 min(词长, 源长) 个字（0 严格 / 1 中等放宽）
 		//   tierLimit 2（最松）：只比较最后一个字（中等放宽韵母 + 同声调），命中返回 2
-		const getPhraseMatchTier = (phrase, sourceInfos, looseness) => {
+		const getPhraseMatchTier = (phrase, sourceInfos, looseness, toneStrict = true) => {
 			if (typeof phrase !== 'string') return -1;
 			const cleanPhrase = phrase.endsWith('*') ? phrase.slice(0, -1) : phrase;
 			const tierLimit = getLoosenessTier(looseness);
@@ -1338,33 +1350,34 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 					byTier.set('tail', tailMap);
 				}
 				const tailChar = chars[chars.length - 1];
-				const cachedTail = tailMap.get(tailChar);
+				const cachedTail = tailMap.get(`${tailChar}|${toneStrict ? 1 : 0}`);
 				if (cachedTail !== undefined) return cachedTail;
-				const maps = getSourceCharMaps(sourceInfos, 1);
-				const t = getCharTier(sourceInfos[srcLen - 1], tailChar, 1, maps[srcLen - 1]);
+				const maps = getSourceCharMaps(sourceInfos, 1, toneStrict);
+				const t = getCharTier(sourceInfos[srcLen - 1], tailChar, 1, maps[srcLen - 1], toneStrict);
 				const result = t === -1 ? -1 : 2;
-				tailMap.set(tailChar, result);
+				tailMap.set(`${tailChar}|${toneStrict ? 1 : 0}`, result);
 				return result;
 			}
 
-			let phraseMap = byTier.get(tierLimit);
+			const phraseCacheKey = `${tierLimit}|${toneStrict ? 1 : 0}`;
+			let phraseMap = byTier.get(phraseCacheKey);
 			if (!phraseMap) {
 				phraseMap = new Map();
-				byTier.set(tierLimit, phraseMap);
+				byTier.set(phraseCacheKey, phraseMap);
 			}
 			// 只比较短语末尾 len 个字（len = min(短语字数, 源词字数)）
 			const tailKey = cleanPhrase.length > srcLen ? cleanPhrase.slice(-srcLen) : cleanPhrase;
 			const cached = phraseMap.get(tailKey);
 			if (cached !== undefined) return cached;
 
-			const maps = getSourceCharMaps(sourceInfos, tierLimit);
+			const maps = getSourceCharMaps(sourceInfos, tierLimit, toneStrict);
 			const len = Math.min(chars.length, srcLen);
 			const srcOffset = srcLen - len;
 			const phraseOffset = chars.length - len;
 			let maxTierFound = 0;
 			let result = 0;
 			for (let i = 0; i < len; i++) {
-				const t = getCharTier(sourceInfos[srcOffset + i], chars[phraseOffset + i], tierLimit, maps[srcOffset + i]);
+				const t = getCharTier(sourceInfos[srcOffset + i], chars[phraseOffset + i], tierLimit, maps[srcOffset + i], toneStrict);
 				if (t === -1) { result = -1; break; }
 				if (t > maxTierFound) maxTierFound = t;
 			}
@@ -1374,8 +1387,8 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 		};
 
 		// 保持兼容性的旧函数，现在内部调用 getPhraseMatchTier
-		const phraseFitsSource = (phrase, sourceInfos, looseness) => {
-			return getPhraseMatchTier(phrase, sourceInfos, looseness) !== -1;
+		const phraseFitsSource = (phrase, sourceInfos, looseness, toneStrict = true) => {
+			return getPhraseMatchTier(phrase, sourceInfos, looseness, toneStrict) !== -1;
 		};
 
 		const pickFromMap = (fin, originalTone, looseness, forceTone = null) => {
@@ -2109,6 +2122,7 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 		try {
 			const src = document.getElementById('source').value.trim();
 			const looseness = Number(document.getElementById('looseness').value);
+			const profile = getRhymeProfile();
 			const isAiMode = document.getElementById('aiMode').checked;
 			
 			// Show loading state
@@ -2214,7 +2228,7 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 			};
 
 			// 尝试从字典查询整句
-			const dictResult = await queryDict(tempInfosWithOverrides, looseness, handleIncremental, mySearchId);
+			const dictResult = await queryDict(tempInfosWithOverrides, looseness, handleIncremental, mySearchId, profile);
 			
 			// 如果在等待异步查询的过程中，任务已经过时，则不继续执行后续逻辑
 			if (mySearchId !== currentSearchId) return;
@@ -2235,7 +2249,7 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 				const customSet = new Set(readList('CUSTOM_RHYME_BANK'));
 				const matchesWithTier = [];
 				for (const phrase of dictResult.sameLength) {
-					const tier = getPhraseMatchTier(phrase, tempInfosWithOverrides, looseness);
+					const tier = getPhraseMatchTier(phrase, tempInfosWithOverrides, looseness, profile.toneStrict);
 					if (tier === -1 || phrase.includes(userInput)) continue;
 					const isLyric = phrase.endsWith('*');
 					const clean = isLyric ? phrase.slice(0, -1) : phrase;
@@ -2446,7 +2460,8 @@ if (ranked.length === 0) {
 		
 		// 使用更新后的信息重新查询
 		const looseness = Number(document.getElementById('looseness').value);
-		const dictResult = await queryDict(updatedInfos, looseness, null, mySearchId);
+		const profile = getRhymeProfile();
+		const dictResult = await queryDict(updatedInfos, looseness, null, mySearchId, profile);
 		
 		if (mySearchId !== currentSearchId) return;
 
@@ -2547,6 +2562,7 @@ if (ranked.length === 0) {
 			// 获取平仄过滤选项
 			const pingzeFilter = document.querySelector('input[name="pingze"]:checked')?.value || 'all';
 			const looseness = Number(document.getElementById('looseness').value);
+			const profile = getRhymeProfile();
 			const compactViewport = window.matchMedia?.('(max-width: 768px), (pointer: coarse)').matches ?? false;
 
 			// 更新右侧生成结果面板
@@ -2578,24 +2594,24 @@ if (ranked.length === 0) {
 				};
 
 				// 1. 处理主结果 (text)
-				if (text) {
+				if (text && !profile.onlyLong) {
 					const cleanText = text.endsWith('*') ? text.slice(0, -1) : text;
 					if (cleanText !== userInput) {
 						const aiTier = aiTiers ? aiTiers.get(cleanText) : undefined;
-						const tier = aiTier !== undefined ? aiTier : getPhraseMatchTier(text, infos, looseness);
+						const tier = aiTier !== undefined ? aiTier : getPhraseMatchTier(text, infos, looseness, profile.toneStrict);
 						resultsWithTier.push(makeResult(text, tier, aiTier !== undefined));
 					}
 				}
 
 				// 2. 处理字典中的其他相同字数结果
-				if (dictResult && dictResult.sameLength && dictResult.sameLength.length > 0) {
+				if (!profile.onlyLong && dictResult && dictResult.sameLength && dictResult.sameLength.length > 0) {
 					const seenPhrases = new Set();
 					for (let i = 0; i < resultsWithTier.length; i++) seenPhrases.add(resultsWithTier[i].phrase);
 					for (const phrase of dictResult.sameLength) {
 						const cleanPhrase = phrase.endsWith('*') ? phrase.slice(0, -1) : phrase;
 						if (cleanPhrase !== userInput && phrase !== text) {
 							const aiTier = aiTiers ? aiTiers.get(cleanPhrase) : undefined;
-							const tier = aiTier !== undefined ? aiTier : (skipFilter ? 0 : getPhraseMatchTier(phrase, infos, looseness));
+							const tier = aiTier !== undefined ? aiTier : (skipFilter ? 0 : getPhraseMatchTier(phrase, infos, looseness, profile.toneStrict));
 							if (tier !== -1 && !seenPhrases.has(phrase)) {
 								seenPhrases.add(phrase);
 								resultsWithTier.push(makeResult(phrase, tier, aiTier !== undefined));
@@ -2743,7 +2759,7 @@ if (ranked.length === 0) {
 						matchTier = aiTier;
 					} else {
 						// 增加一致性过滤：确保匹配结果也符合韵脚规则
-						matchTier = getPhraseMatchTier(phrase, infos, looseness);
+						matchTier = getPhraseMatchTier(phrase, infos, looseness, profile.toneStrict);
 						if (matchTier === -1 || matchTier > maxAllowedTier) return;
 					}
 					seen.add(phrase);
@@ -2756,7 +2772,8 @@ if (ranked.length === 0) {
 						isAi: aiTier !== undefined,
 						isCustom: aiTier === undefined && customSet.has(clean),
 						// 常用度等级：越大越常用；未打标 / AI 词为 -1
-						freq: aiTier === undefined ? getWordFreqLevel(phrase) : -1
+						freq: aiTier === undefined ? getWordFreqLevel(phrase) : -1,
+						strictTier: aiTier === undefined ? getPhraseMatchTier(phrase, infos, looseness, true) : -1
 					});
 				};
 
@@ -2766,13 +2783,14 @@ if (ranked.length === 0) {
 				}
 
 				// 收集比用户输入更短的词（如单字）
-				if (dictResult && dictResult.lessLength && dictResult.lessLength.length > 0) {
+				if (!profile.onlyLong && dictResult && dictResult.lessLength && dictResult.lessLength.length > 0) {
 					for (let i = 0; i < dictResult.lessLength.length; i++) collectMatch(dictResult.lessLength[i]);
 				}
 
 				// 排序：自定义词优先 → 常用词优先 → 非同字韵优先（同末字垫底）→ 歌词词优先 → 字少优先
 				// 注意：先排序再去重，保证“同长度同尾2字”分组里留下的是排序最靠前的那个（常用 / 更合适），而不是随机一个
 				moreMatches.sort((a, b) => {
+					if (profile.mode === 'long' && a.strictTier !== b.strictTier) return a.strictTier - b.strictTier;
 					if (a.isCustom && !b.isCustom) return -1;
 					if (!a.isCustom && b.isCustom) return 1;
 					if (a.isCustom && b.isCustom) return a.clean.length - b.clean.length;
