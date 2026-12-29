@@ -30,6 +30,10 @@
 	<div class="shell spotlight-surface">
 		<span class="spotlight-glow" aria-hidden="true"></span>
 		<header>
+			<div class="mobile-zone-header" aria-label="押韵ZONE">
+				<span class="mobile-zone-title">押韵 ZONE</span>
+				<button type="button" id="mobileHelpBtn" class="mobile-zone-help" aria-label="打开使用说明">?</button>
+			</div>
 			<h1><span class="shiny-text">废壳韵脚生成器</span> <span class="version-tag">v2.7.1 · 网页版</span></h1>
 			<p class="credit">©TRUEPEAK 2026 - DEVELOPED BY DANJUAN </p>
 			<p class="subtitle">输入词语，自动生成同调同韵的押韵词，直接飞升成为顶级说唱歌手</p>
@@ -62,6 +66,25 @@
 					<button type="button" class="quick-chip" data-quick-word="宇宙">宇宙</button>
 					<button type="button" class="quick-chip" data-quick-word="自由">自由</button>
 					<button type="button" class="quick-chip" data-quick-word="未来">未来</button>
+				</div>
+				<div class="mobile-rhyme-tools" aria-label="押韵分类">
+					<div class="mobile-rhyme-tools-head">
+						<strong>押韵结构</strong>
+						<span id="mobileRhymeHint">按尾字范围选择</span>
+					</div>
+					<div class="mobile-structure-grid" id="mobileStructureSelector">
+						<button type="button" data-looseness="1"><b>单押</b><small>尾字</small></button>
+						<button type="button" data-looseness="0.5"><b>双押</b><small>末两字</small></button>
+						<button type="button" data-looseness="0"><b>三押</b><small>逐字准</small></button>
+						<button type="button" data-looseness="0"><b>多押</b><small>全句准</small></button>
+						<button type="button" data-looseness="0.5"><b>混押</b><small>灵感扩展</small></button>
+					</div>
+					<div class="mobile-rhyme-preferences" id="mobileRhymePreferences">
+						<button type="button" data-looseness="0">韵母精准</button>
+						<button type="button" data-looseness="0.5">同调优先</button>
+						<button type="button" data-looseness="1">尾字优先</button>
+						<button type="button" data-looseness="1">放宽联想</button>
+					</div>
 				</div>
  
 				<div class="controls" style="display: flex; flex-direction: column; gap: 1px; margin-top: 12px;">
@@ -126,6 +149,7 @@
 				<div id="queryStatus" class="query-status" style="display: none;" aria-live="polite"></div>
 				<div class="output" id="output"></div>
 				<div class="badge-row" id="badges"></div>
+				<button type="button" id="mobileToneToggle" class="mobile-secondary-action">调整音调</button>
 				<div id="noResultActions" class="no-result-actions" style="display: none;">
 					<div class="small" style="margin-bottom: 8px;">没有找到理想结果，试试一键放宽：</div>
 					<div class="no-result-btn-row">
@@ -181,6 +205,13 @@
 				title="下载桌面版本"><i class="ri-computer-line"></i> 下载 PC 版</a>
 		</div>
 	</div>
+
+	<nav class="mobile-zone-nav" aria-label="主要功能">
+		<button type="button" class="mobile-zone-tab is-active" data-mobile-nav="search"><span class="mobile-zone-icon">⌕</span><span>押韵</span></button>
+		<button type="button" class="mobile-zone-tab" data-mobile-nav="results"><span class="mobile-zone-icon">✦</span><span>联想</span></button>
+		<button type="button" class="mobile-zone-tab" data-mobile-nav="write"><span class="mobile-zone-icon">♪</span><span>写歌</span></button>
+		<button type="button" class="mobile-zone-tab" data-mobile-nav="mine"><span class="mobile-zone-icon">○</span><span>我的</span></button>
+	</nav>
 
 	<!-- AI Settings Modal -->
 	<div class="modal-overlay" id="aiSettingsModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="aiSettingsTitle">
