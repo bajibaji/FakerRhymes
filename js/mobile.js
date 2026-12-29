@@ -31,22 +31,58 @@
 				const detail = button.querySelector('small')?.textContent || button.textContent.trim();
 				rhymeHint.textContent = `${button.querySelector('b')?.textContent || button.textContent.trim()} · ${detail}`;
 			}
+			setTimeout(() => integrateMoreResults(), 0);
 		};
 		structureButtons.forEach((button) => button.addEventListener('click', () => setMobileMode(button, 'structure')));
 		preferenceButtons.forEach((button) => button.addEventListener('click', () => setMobileMode(button, 'preference')));
 		if (structureButtons.length) setMobileMode(structureButtons.find((item) => item.dataset.looseness === '0') || structureButtons[0], 'structure');
 
-		// 没有更多结果时收起空壳，保留有内容时原来的结果区域。
+		// 将原来的更多匹配结果并入当前模式的结果池。
 		const moreResults = document.querySelector('.more-results-section');
 		const moreResultsBox = document.getElementById('matchedResults');
+		const matchedResultsList = document.getElementById('matchedResultsList');
+		const output = document.getElementById('output');
+		let integratingResults = false;
+		const integrateMoreResults = () => {
+			if (!output || !matchedResultsList) return;
+			if (integratingResults) return;
+			integratingResults = true;
+			try {
+				output.querySelectorAll('.mobile-integrated-result').forEach((item) => item.remove());
+				const preset = document.body.dataset.rhymePreset || 'continuous';
+				if (preset === 'continuous') return;
+				const sourceLength = Array.from(source.value.trim()).length;
+				const sourceItems = [...matchedResultsList.querySelectorAll('.match-item')];
+				const items = preset === 'long'
+					? sourceItems.filter((item) => Number(item.dataset.length || 0) > sourceLength)
+					: sourceItems;
+				items.forEach((item) => {
+					const result = document.createElement('span');
+					result.className = 'mobile-integrated-result';
+					result.textContent = item.textContent.trim();
+					result.dataset.length = item.dataset.length || '';
+					result.title = item.title || '更多匹配结果';
+					output.appendChild(result);
+				});
+			} finally {
+				integratingResults = false;
+			}
+		};
 		const syncMoreResults = () => {
 			if (!moreResults || !moreResultsBox) return;
-			const visible = moreResultsBox.style.display !== 'none' && moreResultsBox.querySelector('.match-item');
-			moreResults.classList.toggle('has-results', Boolean(visible));
+			moreResults.classList.remove('has-results');
+			integrateMoreResults();
 		};
 		if (moreResultsBox) {
 			new MutationObserver(syncMoreResults).observe(moreResultsBox, { attributes: true, childList: true, subtree: true });
 			syncMoreResults();
+		}
+		if (output) {
+			output.addEventListener('click', (event) => {
+				const item = event.target.closest('.mobile-integrated-result');
+				if (!item) return;
+				navigator.clipboard?.writeText(item.textContent.trim()).catch(() => {});
+			});
 		}
 
 		const helpTrigger = document.getElementById('helpTriggerBtn');
