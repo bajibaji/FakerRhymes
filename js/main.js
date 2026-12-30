@@ -787,14 +787,18 @@ const devLog = (...args) => {
 			return 0;
 		};
 
-		// 移动端五种押韵结构共用原有词库，只改变匹配范围和声调要求。
-		const getRhymeProfile = () => {
-			const mode = document.body?.dataset?.rhymePreset || 'tone';
+		// 移动端沿用桌面端三档生成方式。旧 preset 保留兼容，避免历史页面状态失效。
+		const getRhymeProfile = (looseness = Number(document.getElementById('looseness')?.value || 0)) => {
+			const isCompactViewport = window.matchMedia?.('(max-width: 768px), (pointer: coarse)').matches ?? false;
+			const mode = isCompactViewport ? document.body?.dataset?.rhymePreset : '';
 			if (mode === 'tail') return { mode, tier: 2, toneStrict: true, onlyLong: false };
+			if (mode === 'medium') return { mode, tier: 1, toneStrict: true, onlyLong: false };
+			if (mode === 'strict') return { mode, tier: 0, toneStrict: true, onlyLong: false };
 			if (mode === 'continuous') return { mode, tier: 0, toneStrict: false, onlyLong: false };
 			if (mode === 'long') return { mode, tier: 0, toneStrict: false, onlyLong: true };
 			if (mode === 'mixed') return { mode, tier: 2, toneStrict: true, onlyLong: true };
-			return { mode: 'tone', tier: 0, toneStrict: true, onlyLong: false };
+			const tier = getLoosenessTier(Number.isFinite(looseness) ? looseness : 0);
+			return { mode: tier === 2 ? 'tail' : tier === 1 ? 'medium' : 'strict', tier, toneStrict: true, onlyLong: false };
 		};
 
 		// legacyKeyMap 已在 v2/v3 编码迁移中废弃，v1 旧键不再存在于数据库中
@@ -2214,7 +2218,8 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 				setGenerateButtonsLoading(false);
 				setQueryStatus('已找到部分结果，正在补充更多匹配...');
 
-				if (incResult.sameLength.length > 0 || incResult.moreLengths.length > 0) {
+				const canPaintIncremental = incResult.sameLength.length > 0 || (!compactViewport && incResult.moreLengths.length > 0);
+				if (canPaintIncremental) {
 					const firstPhrase = incResult.sameLength[0] || incResult.moreLengths[0] || src;
 					const newInfos = tempInfosWithOverrides.map((info, idx) => {
 						return { ...info, generated: Array.from(firstPhrase)[idx] || info.char, locked: false };

@@ -60,23 +60,15 @@
 						<div class="history-list" id="historyList"></div>
 					</aside>
 				</div>
-				<div class="mobile-rhyme-tools" aria-label="押韵分类">
+				<div class="mobile-rhyme-tools" aria-label="生成方式">
 					<div class="mobile-rhyme-tools-head">
-						<strong>押韵结构</strong>
-						<span id="mobileRhymeHint">选择找词方式</span>
+						<strong>生成方式</strong>
+						<span id="mobileRhymeHint">选择押韵范围</span>
 					</div>
 					<div class="mobile-structure-grid" id="mobileStructureSelector">
-						<button type="button" data-preset="tail" data-looseness="1"><b>尾字单押</b><small>只看尾字</small></button>
-						<button type="button" data-preset="continuous" data-looseness="0"><b>连续押韵</b><small>逐字押韵</small></button>
-						<button type="button" data-preset="tone" data-looseness="0"><b>同调连押</b><small>韵调都准</small></button>
-						<button type="button" data-preset="long" data-looseness="0"><b>长词联想</b><small>只看长词</small></button>
-						<button type="button" data-preset="mixed" data-looseness="1"><b>混合联想</b><small>原宽松模式</small></button>
-					</div>
-					<div class="mobile-rhyme-preferences" id="mobileRhymePreferences">
-						<button type="button" data-looseness="0">韵母精准</button>
-						<button type="button" data-looseness="0.5">同调优先</button>
-						<button type="button" data-looseness="1">尾字优先</button>
-						<button type="button" data-looseness="1">放宽联想</button>
+						<button type="button" data-preset="strict" data-looseness="0" aria-pressed="false"><b>严格</b><small>同韵同调</small></button>
+						<button type="button" data-preset="medium" data-looseness="0.5" aria-pressed="false"><b>中等</b><small>放宽鼻音</small></button>
+						<button type="button" data-preset="tail" data-looseness="1" aria-pressed="false"><b>押尾字</b><small>只看末字</small></button>
 					</div>
 				</div>
  
@@ -136,9 +128,17 @@
 
 			</section>
 
-			<section class="panel spotlight-surface" id="resultsPanel">
+			<section class="panel spotlight-surface results-panel" id="resultsPanel">
 				<span class="spotlight-glow" aria-hidden="true"></span>
 				<div class="section-title"><span><i class="ri-mic-line"></i>生成结果</span><span class="section-caption">匹配词会按韵脚相关度排列</span></div>
+				<div class="mobile-result-filters" id="mobileResultFilters" role="group" aria-label="补充结果筛选">
+					<span class="mobile-result-filters-label">补充结果</span>
+					<div class="mobile-result-filter-buttons">
+						<button type="button" data-result-filter="two" aria-pressed="false"><b>二字</b><small>末尾 2 字</small></button>
+						<button type="button" data-result-filter="three" aria-pressed="false"><b>三字</b><small>末尾 3 字</small></button>
+						<button type="button" data-result-filter="more" aria-pressed="false"><b>更多</b><small>四字以上</small></button>
+					</div>
+				</div>
 				<div id="queryStatus" class="query-status" style="display: none;" aria-live="polite"></div>
 				<div class="output" id="output"></div>
 				<div class="badge-row" id="badges"></div>

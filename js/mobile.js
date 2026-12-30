@@ -25,26 +25,42 @@
 
 		const originalModes = [...document.querySelectorAll('#loosenessSelector .segment-btn')];
 		const structureButtons = [...document.querySelectorAll('#mobileStructureSelector [data-looseness]')];
-		const preferenceButtons = [...document.querySelectorAll('#mobileRhymePreferences [data-looseness]')];
+		const resultFilterButtons = [...document.querySelectorAll('[data-result-filter]')];
 		const rhymeHint = document.getElementById('mobileRhymeHint');
-		const setMobileMode = (button, group) => {
+		const activeResultFilters = new Set();
+		const setResultFilter = (button) => {
+			const filter = button.dataset.resultFilter;
+			if (!filter) return;
+			if (activeResultFilters.has(filter)) activeResultFilters.delete(filter);
+			else activeResultFilters.add(filter);
+			const isActive = activeResultFilters.has(filter);
+			button.classList.toggle('is-active', isActive);
+			button.setAttribute('aria-pressed', String(isActive));
+			integrateMoreResults();
+		};
+		const setMobileMode = (button) => {
 			const value = String(button.dataset.looseness);
 			if (button.dataset.preset) document.body.dataset.rhymePreset = button.dataset.preset;
 			const original = originalModes.find((item) => item.dataset.value === value);
 			if (original) original.click();
-			structureButtons.forEach((item) => item.classList.toggle('is-active', group === 'structure' && item === button));
-			preferenceButtons.forEach((item) => item.classList.toggle('is-active', group === 'preference' && item === button));
+			structureButtons.forEach((item) => {
+				const isActive = item === button;
+				item.classList.toggle('is-active', isActive);
+				item.setAttribute('aria-pressed', String(isActive));
+			});
 			if (rhymeHint) {
 				const detail = button.querySelector('small')?.textContent || button.textContent.trim();
 				rhymeHint.textContent = `${button.querySelector('b')?.textContent || button.textContent.trim()} · ${detail}`;
 			}
-			setTimeout(() => integrateMoreResults(), 0);
 		};
-		structureButtons.forEach((button) => button.addEventListener('click', () => setMobileMode(button, 'structure')));
-		preferenceButtons.forEach((button) => button.addEventListener('click', () => setMobileMode(button, 'preference')));
-		if (structureButtons.length) setMobileMode(structureButtons.find((item) => item.dataset.preset === 'tone') || structureButtons[0], 'structure');
+		structureButtons.forEach((button) => button.addEventListener('click', () => setMobileMode(button)));
+		resultFilterButtons.forEach((button) => button.addEventListener('click', () => setResultFilter(button)));
+		const isCompactViewport = window.matchMedia?.('(max-width: 768px), (pointer: coarse)').matches ?? false;
+		if (structureButtons.length && isCompactViewport) {
+			setMobileMode(structureButtons.find((item) => item.dataset.preset === 'strict') || structureButtons[0]);
+		}
 
-		// 将原来的更多匹配结果并入当前模式的结果池。
+		// 移动端默认只显示同字数结果，筛选按钮按结果词长追加补充词条。
 		const moreResults = document.querySelector('.more-results-section');
 		const moreResultsBox = document.getElementById('matchedResults');
 		const matchedResultsList = document.getElementById('matchedResultsList');
@@ -56,17 +72,25 @@
 			integratingResults = true;
 			try {
 				output.querySelectorAll('.mobile-integrated-result').forEach((item) => item.remove());
-				const preset = document.body.dataset.rhymePreset || 'continuous';
-				if (preset === 'continuous') return;
-				const sourceLength = Array.from(source.value.trim()).length;
+				if (activeResultFilters.size === 0) return;
 				const sourceItems = [...matchedResultsList.querySelectorAll('.match-item')];
-				const items = (preset === 'long' || preset === 'mixed')
-					? sourceItems.filter((item) => Number(item.dataset.length || 0) > sourceLength)
-					: sourceItems;
+				const items = sourceItems.filter((item) => {
+					const length = Number(item.dataset.length || 0);
+					return (activeResultFilters.has('two') && length === 2)
+						|| (activeResultFilters.has('three') && length === 3)
+						|| (activeResultFilters.has('more') && length >= 4);
+				});
+				const seenText = new Set();
+				output.querySelectorAll('span:not(.mobile-integrated-result)').forEach((item) => {
+					const text = item.textContent.trim();
+					if (text) seenText.add(text);
+				});
 				items.forEach((item) => {
 					const result = document.createElement('span');
 					result.className = 'mobile-integrated-result';
 					result.textContent = item.textContent.trim();
+					if (!result.textContent || seenText.has(result.textContent)) return;
+					seenText.add(result.textContent);
 					result.dataset.length = item.dataset.length || '';
 					result.title = item.title || '更多匹配结果';
 					output.appendChild(result);
