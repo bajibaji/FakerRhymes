@@ -3554,12 +3554,25 @@ textarea:focus, input:focus, select:focus { border-color: var(--champagne) !impo
 	}
 
 	.mobile-zone-title {
-		color: var(--champagne-bright);
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		color: var(--ink-strong);
 		font-family: var(--font-display);
-		font-size: 11px;
+		font-size: 17px;
 		font-weight: 700;
-		letter-spacing: .16em;
-		text-transform: uppercase;
+		letter-spacing: -.02em;
+		line-height: 1.2;
+		text-transform: none;
+	}
+
+	.mobile-zone-title small {
+		color: var(--ink-soft);
+		font-family: var(--font-sans);
+		font-size: 10px;
+		font-weight: 500;
+		letter-spacing: .05em;
+		line-height: 1.2;
 	}
 
 	.mobile-zone-help {
@@ -3583,6 +3596,8 @@ textarea:focus, input:focus, select:focus { border-color: var(--champagne) !impo
 	}
 
 	.shell > header h1 {
+		display: none !important;
+		margin: 0;
 		font-size: 21px !important;
 		line-height: 1.25;
 		letter-spacing: -.02em;
@@ -3598,7 +3613,7 @@ textarea:focus, input:focus, select:focus { border-color: var(--champagne) !impo
 
 	.shell > header .subtitle {
 		max-width: 32rem;
-		margin: 8px 0 0;
+		margin: 10px 0 0;
 		font-size: 12px;
 		line-height: 1.55;
 		text-align: left;

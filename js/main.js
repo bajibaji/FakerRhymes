@@ -2066,9 +2066,11 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 					goBtn.disabled = true;
 					goBtn.innerHTML = '<i class="ri-loader-4-line animate-spin"></i> 载入中...';
 				} else if (!window.dictLoaded) {
-					goBtn.innerHTML = '<i class="ri-restart-line"></i> 点击加载词库';
+					const hasCachedDictionary = Boolean(localStorage.getItem('ONLINE_DICT_TIME'));
+					goBtn.innerHTML = hasCachedDictionary ? '生成押韵' : '<i class="ri-restart-line"></i> 点击加载词库';
 					goBtn.disabled = false;
-					goBtn.style.background = 'linear-gradient(135deg, #fb7185, #fde047)';
+					if (!hasCachedDictionary) goBtn.style.background = 'linear-gradient(135deg, #fb7185, #fde047)';
+					goBtn.classList.toggle('error', !hasCachedDictionary);
 				} else {
 					goBtn.disabled = false;
 					goBtn.innerHTML = '生成押韵';
