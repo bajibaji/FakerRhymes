@@ -31,11 +31,17 @@
 		const setResultFilter = (button) => {
 			const filter = button.dataset.resultFilter;
 			if (!filter) return;
-			if (activeResultFilters.has(filter)) activeResultFilters.delete(filter);
-			else activeResultFilters.add(filter);
-			const isActive = activeResultFilters.has(filter);
-			button.classList.toggle('is-active', isActive);
-			button.setAttribute('aria-pressed', String(isActive));
+			const wasActive = activeResultFilters.has(filter);
+			activeResultFilters.clear();
+			resultFilterButtons.forEach((item) => {
+				item.classList.remove('is-active');
+				item.setAttribute('aria-pressed', 'false');
+			});
+			if (!wasActive) {
+				activeResultFilters.add(filter);
+				button.classList.add('is-active');
+				button.setAttribute('aria-pressed', 'true');
+			}
 			integrateMoreResults();
 		};
 		const setMobileMode = (button) => {
