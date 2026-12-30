@@ -3796,6 +3796,8 @@ textarea:focus, input:focus, select:focus { border-color: var(--champagne) !impo
 		padding: 0 1px;
 	}
 
+	.mobile-result-filters:not(.has-results) { display: none; }
+
 	.mobile-result-filters-label {
 		flex: 0 0 auto;
 		color: var(--ink-soft);

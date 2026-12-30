@@ -65,9 +65,16 @@
 		const moreResultsBox = document.getElementById('matchedResults');
 		const matchedResultsList = document.getElementById('matchedResultsList');
 		const output = document.getElementById('output');
+		const mobileResultFilters = document.getElementById('mobileResultFilters');
 		const maxResultsPerTail = 2;
 		let integratingResults = false;
 		let normalizingOutput = false;
+		const syncResultFilterVisibility = () => {
+			if (!mobileResultFilters || !output) return;
+			const hasResults = Boolean(output.querySelector('span'));
+			mobileResultFilters.classList.toggle('has-results', hasResults);
+			mobileResultFilters.setAttribute('aria-hidden', String(!hasResults));
+		};
 		const getTailKey = (text) => {
 			const chars = Array.from(String(text || '').trim());
 			return chars.length >= 2 ? chars.slice(-2).join('') : '';
@@ -130,6 +137,7 @@
 				});
 			} finally {
 				integratingResults = false;
+				syncResultFilterVisibility();
 			}
 		};
 		const syncMoreResults = () => {
@@ -143,8 +151,12 @@
 		}
 		if (output) {
 			new MutationObserver(() => {
-				if (!integratingResults) trimDuplicateTailResults();
+				if (!integratingResults) {
+					trimDuplicateTailResults();
+					syncResultFilterVisibility();
+				}
 			}).observe(output, { childList: true });
+			syncResultFilterVisibility();
 		}
 		if (output) {
 			output.addEventListener('click', (event) => {
