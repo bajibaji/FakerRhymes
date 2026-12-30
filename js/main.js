@@ -2758,7 +2758,7 @@ if (ranked.length === 0) {
 				const collectMatch = (phrase) => {
 					if (!phrase || seen.has(phrase)) return;
 					const clean = phrase.endsWith('*') ? phrase.slice(0, -1) : phrase;
-					if (mainResultContents.has(clean)) return;
+					if (mainResultContents.has(clean) || clean.includes(userInput)) return;
 					const aiTier = aiTiers ? aiTiers.get(clean) : undefined;
 					let matchTier;
 					if (aiTier !== undefined) {
