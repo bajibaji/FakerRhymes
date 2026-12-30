@@ -1,5 +1,5 @@
-// Version: v2.7.3
-const CACHE_VERSION = 'v2.7.3';
+// Version: v2.8.0
+const CACHE_VERSION = 'v2.8.0';
 const CACHE_NAME = 'fakerhymes-cache-' + CACHE_VERSION;
 const APP_ROOT = new URL('./', self.location.href);
 const ASSET_PATHS = [

@@ -27,6 +27,7 @@ const ROOT = path.join(__dirname, '..');
 const TF_DIR = process.env.TYPEFREE_DICT_DIR || 'C:/Users/dange/AppData/Local/TypeFree/rime/shared/cn_dicts';
 const PINYIN_PRO_PATH = process.env.PINYIN_PRO_PATH || path.join(ROOT, 'node_modules/pinyin-pro');
 const OUT_PATH = path.join(ROOT, '原始数据/lexicon_v4.txt');
+const RAP_ENDINGS_PATH = process.env.RAP_LYRIC_ENDINGS_PATH || path.join(ROOT, '原始数据/rap_lyric_endings.tsv');
 
 const { pinyin } = require(PINYIN_PRO_PATH);
 
@@ -100,6 +101,21 @@ const AABB = /^([\u4e00-\u9fff])\1([\u4e00-\u9fff])\2$/;
 // 雾凇扩展词库中的网页元数据噪声。正常创作词（说明、指导、歌词等）继续保留，
 // 只拦截明显来自网页标题、下载页、论坛和抓取字段的词条。
 const RIME_NOISE_SUBSTR = /官网|网站|下载|网址|微信|公众号|贴吧|论坛|浏览次数|楼主|发布时间|更新时间|电话|字幕|翻译|校对/;
+// 雾凇基础词库里也会出现完整口语句和网页式短语。旧歌词词条已有更严格的
+// lyricOk / legacyOk 清洗，这里对基础词库只拦截最明确的句式碎片，保留正常词语
+// 和有创作价值的歌词短语。
+const RIME_SENTENCE_TAIL = new Set(Array.from('吗呢吧啊呀嘛啦喔咯哇哦呗么'));
+const RIME_HEAD_BAD = ['什么', '怎么', '为什么', '这个', '那个', '哪个', '这些', '那些', '一个', '一些', '一下', '一点', '一样', '一直', '一起', '没有', '不是', '可以', '就是', '还是', '只是', '如果', '因为', '所以', '然后', '但是', '可是', '已经', '曾经', '现在', '今天', '明天', '昨天', '时候', '我们', '你们', '他们', '她们', '自己', '大家', '知道', '觉得', '应该', '可能', '或者', '而且', '不过', '其实', '真的', '非常', '特别', '比较', '正在', '马上', '立刻', '刚刚', '突然', '忽然', '每一个', '所有', '无论', '即使', '要是', '假如', '虽然', '除非', '只要', '只有', '不管', '不论', '另外', '此外', '同时', '还有', '接着', '于是', '由于', '为了', '关于', '对于', '按照', '根据', '通过', '经过', '随着', '沿着', '朝着', '比如', '例如', '譬如', '快点', '别再'];
+const RIME_TAIL_BAD = ['什么', '怎么', '为什么', '这个', '那个', '时候', '东西', '样子', '问题', '事情', '地方', '等等', '不是', '没有', '可以', '一样', '一点', '一下', '一起', '一直', '了吧', '了吗', '的话', '而已'];
+
+function rimePhraseOk(word) {
+	const chars = Array.from(word);
+	if (chars.length < 3) return true;
+	if (RIME_SENTENCE_TAIL.has(chars[chars.length - 1])) return false;
+	for (const head of RIME_HEAD_BAD) if (word.startsWith(head)) return false;
+	for (const tail of RIME_TAIL_BAD) if (word.endsWith(tail)) return false;
+	return true;
+}
 
 function loadHanziSet(filePath) {
 	const set = new Set();
@@ -152,6 +168,7 @@ function makeOldWordFilter(hanziSet) {
 // ======================== 读取雾凇词库 ========================
 function loadRimeDict(filePath) {
 	const words = new Map(); // word -> weight
+	let filteredCount = 0;
 	const text = fs.readFileSync(filePath, 'utf8');
 	const lines = text.split(/\r?\n/);
 	let started = false;
@@ -166,6 +183,7 @@ function loadRimeDict(filePath) {
 		if (!PURE_CHINESE.test(w)) continue;
 		if (w.includes('〇')) continue; // 去掉「〇一二」这类编号词
 		if (RIME_NOISE_SUBSTR.test(w)) continue;
+		if (!rimePhraseOk(w)) { filteredCount++; continue; }
 		let weight = 0;
 		for (let i = parts.length - 1; i >= 1; i--) {
 			const v = parts[i].trim();
@@ -176,6 +194,7 @@ function loadRimeDict(filePath) {
 		const prev = words.get(w);
 		if (prev === undefined || weight > prev) words.set(w, weight);
 	}
+	words.filteredCount = filteredCount;
 	return words;
 }
 
@@ -207,6 +226,23 @@ function loadOldDict() {
 	return { lyric, other };
 }
 
+function loadRapEndings(filePath) {
+	const endings = new Map();
+	if (!filePath || !fs.existsSync(filePath)) return endings;
+	for (const rawLine of fs.readFileSync(filePath, 'utf8').split(/\r?\n/)) {
+		const line = rawLine.trim();
+		if (!line || line.startsWith('#')) continue;
+		const tab = line.indexOf('\t');
+		if (tab === -1) continue;
+		const word = line.slice(0, tab).trim();
+		const count = Number.parseInt(line.slice(tab + 1).trim(), 10);
+		if (!/^\p{Script=Han}{2,4}$/u.test(word) || !Number.isFinite(count)) continue;
+		const prev = endings.get(word) || 0;
+		if (count > prev) endings.set(word, count);
+	}
+	return endings;
+}
+
 // ======================== 主流程 ========================
 function main() {
 	console.time('总耗时');
@@ -220,11 +256,13 @@ function main() {
 	const tfBase = loadRimeDict(path.join(TF_DIR, 'base.dict.yaml'));
 	const tfExt = loadRimeDict(path.join(TF_DIR, 'ext.dict.yaml'));
 	const tfTencent = loadRimeDict(path.join(TF_DIR, 'tencent.dict.yaml'));
-	console.log(`  base=${tfBase.size} ext=${tfExt.size} tencent=${tfTencent.size}`);
+	console.log(`  base=${tfBase.size}（句式过滤 ${tfBase.filteredCount || 0}） ext=${tfExt.size}（句式过滤 ${tfExt.filteredCount || 0}） tencent=${tfTencent.size}（句式过滤 ${tfTencent.filteredCount || 0}）`);
 
 	console.log('加载旧词库...');
 	const { lyric: oldLyric, other: oldOther } = loadOldDict();
 	console.log(`  旧歌词=${oldLyric.size} 旧非歌词=${oldOther.size}`);
+	const rapEndings = loadRapEndings(RAP_ENDINGS_PATH);
+	if (rapEndings.size > 0) console.log(`  说唱句尾候选=${rapEndings.size}（${RAP_ENDINGS_PATH}）`);
 
 	const { lyricOk, legacyOk } = makeOldWordFilter(hanziSet);
 
@@ -266,6 +304,14 @@ function main() {
 	for (const [w, weight] of tfTencent) put(w, { lyric: false, priority: 1, weight });
 	for (const w of keptLyric) put(w, { lyric: true, priority: 2, weight: 0 });
 	for (const w of keptLegacy) put(w, { lyric: false, priority: 3, weight: 0 });
+	let rapAdded = 0;
+	for (const [w, count] of rapEndings) {
+		// 现有词库已有的词保持原有来源和排序，新增项才作为歌词语料进入。
+		if (tfAll.has(w) || merged.has(w)) continue;
+		put(w, { lyric: true, priority: 2, weight: count });
+		rapAdded++;
+	}
+	if (rapEndings.size > 0) console.log(`说唱句尾新增词条: ${rapAdded}`);
 	console.log('合并去重后词条数:', merged.size);
 
 	// 生成 key + 分组

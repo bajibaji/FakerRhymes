@@ -73,6 +73,50 @@ const devLog = (...args) => {
 			return parsed ? parsed.token.length : raw.length;
 		};
 
+		// 结果排序只使用确定性规则，避免同一查询因随机抽样而改变首屏内容。
+		const compareStableText = (left, right) => {
+			const a = String(left || '');
+			const b = String(right || '');
+			if (a === b) return 0;
+			return a < b ? -1 : 1;
+		};
+
+		// 词条质量启发式只用于排序和解释，不直接替代韵脚校验。
+		// 句式有时具备歌词价值，因此歌词标记会减轻惩罚，避免一刀切删除。
+		const QUALITY_SENTENCE_TAILS = new Set(Array.from('吗呢吧啊呀嘛啦喔咯哇哦呗么'));
+		const QUALITY_FRAGMENT_TAILS = new Set(Array.from('到来去上下回还过着了在为给把被'));
+		const QUALITY_HEADS = ['你知道', '今天', '为什么', '怎么', '知道', '如果', '因为', '然后', '但是', '关于', '对于', '是不是', '有没有'];
+		const QUALITY_TAILS = ['了吗', '了吧', '的话', '而已', '知道吗', '怎么'];
+		const QUALITY_PROPER_SUFFIXES = new Set(Array.from('茂号园城港镇村馆店庄坊'));
+		const getResultQuality = (clean, freq, isLyric) => {
+			const chars = Array.from(clean || '');
+			const flags = [];
+			let penalty = 0;
+			if (chars.length >= 3 && QUALITY_SENTENCE_TAILS.has(chars[chars.length - 1])) {
+				penalty += 42;
+				flags.push('句尾口语');
+			}
+			if (chars.length >= 4 && QUALITY_HEADS.some(head => clean.startsWith(head))) {
+				penalty += 24;
+				flags.push('句式片段');
+			}
+			if (chars.length >= 3 && QUALITY_TAILS.some(tail => clean.endsWith(tail))) {
+				penalty += 28;
+				if (!flags.includes('句式片段')) flags.push('句式片段');
+			}
+			if (chars.length === 2 && QUALITY_FRAGMENT_TAILS.has(chars[chars.length - 1])) {
+				penalty += 12;
+				flags.push('短语片段');
+			}
+			if (freq < 0 && chars.length >= 3) penalty += 8;
+			if (freq < 0 && chars.length >= 3 && QUALITY_PROPER_SUFFIXES.has(chars[chars.length - 1])) {
+				penalty += 14;
+				flags.push('长尾专名');
+			}
+			if (isLyric && penalty > 0) penalty = Math.round(penalty * 0.45);
+			return { penalty, flags };
+		};
+
 		const showToast = (msg) => {
 			let toast = document.getElementById('toast-tip');
 			if (!toast) {
@@ -180,6 +224,8 @@ const devLog = (...args) => {
 		let pinyinReady = false;
 		let currentInfos = [];
 		let currentDictResult = null; // 存储字典查询结果
+		let mainResultModeLabel = '';
+		let mainResultTotal = 0;
 		let locks = [];
 		let currentSearchId = 0; // 搜索任务 ID，用于中断旧任务
 		let isAiLoading = false; // AI 请求锁，防止并发请求触发 429
@@ -804,12 +850,9 @@ const devLog = (...args) => {
 		// legacyKeyMap 已在 v2/v3 编码迁移中废弃，v1 旧键不再存在于数据库中
 
 		// 从字典查询拼音组合对应的词组（新算法）
-		// 使用最后两个字的韵脚为查询条件，返回所有相关匹配
+		// 严格/中等按输入词逐字匹配，押尾字模式只按末字匹配。
 		const queryDict = async (infos, looseness, onIncrementalUpdate = null, searchId = 0, profile = getRhymeProfile()) => {
 			if (!infos || infos.length === 0) return null;
-
-			// 降级查询缓存：避免对同一 infos 集重复执行昂贵的数据库查询
-			if (!queryDict._degradeCache) queryDict._degradeCache = new Map();
 
 			const emit = (res, isFinal = false) => {
 				// 核心：如果当前的 searchId 已经不是全局最新的，说明任务已过时，直接中断
@@ -894,15 +937,14 @@ const devLog = (...args) => {
 			// 批量查询所有变体
 			const variantKeys = Array.from(queryVariantSet);
 			
-			// Tier 2 最松：只看末字时命中量极大（可能数十万），限制各长度桶的规模，避免渲染卡顿
-			// 抽样规则：有常用度的词按等级优先保留（等级高的先留），无常用度的词只用于补位（蓄水池随机）
+			// Tier 2 押尾字时命中量极大（可能数十万），限制各长度桶的规模，避免渲染卡顿。
+			// 每个常用度等级内按确定性规则保留候选，不使用随机蓄水池，保证重复查询稳定。
 			const LOOSE_SAMPLE_CAPS = { same: 160, more: 120, less: 24 };
 			const createLooseBucket = () => ({
 				byLevel: Array.from({ length: 16 }, () => []), // 0-15 常用度等级各自的候选
-				levelCounts: new Uint32Array(16),
-				plain: [],          // 无常用度的词（蓄水池随机）
-				plainCount: 0,
+				plain: [],          // 无常用度的词（确定性截取）
 				forced: [],         // 自定义词库，必留
+				forcedSet: new Set(),
 				sampleSet: new Set()
 			});
 			const looseBuckets = isLooseTier ? {
@@ -910,6 +952,33 @@ const devLog = (...args) => {
 				more: createLooseBucket(),
 				less: createLooseBucket()
 			} : null;
+			const sourceLastChar = Array.from(infos[infos.length - 1]?.char || '').pop() || '';
+			const getLooseCandidateMeta = (phrase) => {
+				const clean = phrase.endsWith('*') ? phrase.slice(0, -1) : phrase;
+				return {
+					clean,
+					isLyric: phrase.endsWith('*'),
+					isSameTail: Boolean(sourceLastChar && clean.endsWith(sourceLastChar))
+				};
+			};
+			const compareLooseCandidates = (left, right) => {
+				const a = getLooseCandidateMeta(left);
+				const b = getLooseCandidateMeta(right);
+				if (a.isSameTail !== b.isSameTail) return a.isSameTail ? 1 : -1;
+				if (a.isLyric !== b.isLyric) return a.isLyric ? -1 : 1;
+				return compareStableText(a.clean, b.clean);
+			};
+			const keepDeterministicTop = (list, phrase, cap) => {
+				if (list.length < cap) {
+					list.push(phrase);
+					return;
+				}
+				let worstIndex = 0;
+				for (let i = 1; i < list.length; i++) {
+					if (compareLooseCandidates(list[i], list[worstIndex]) > 0) worstIndex = i;
+				}
+				if (compareLooseCandidates(phrase, list[worstIndex]) < 0) list[worstIndex] = phrase;
+			};
 
 			let matchAddCount = 0;
 			// 辅助：向 matchedByWordCount 插入一条结果
@@ -935,27 +1004,19 @@ const devLog = (...args) => {
 					const cap = LOOSE_SAMPLE_CAPS[kind];
 					if (forceInclude) {
 						// 自定义词库：直接纳入样本（不受上限限制）
-						bucket.forced.push(phrase);
+						if (!bucket.forcedSet.has(phrase)) {
+							bucket.forcedSet.add(phrase);
+							bucket.forced.push(phrase);
+						}
 						return;
 					}
 					const level = freqInfo ? freqInfo.level : -1;
 					if (level >= 0) {
-						// 常用词：按等级保留，等级高的优先；同级内蓄水池随机，保证多样性
-						const arr = bucket.byLevel[level];
-						const cnt = ++bucket.levelCounts[level];
-						if (arr.length < cap) arr.push(phrase);
-						else {
-							const j = Math.floor(Math.random() * cnt);
-							if (j < cap) arr[j] = phrase;
-						}
+						// 常用词：等级高的优先，同级内优先非同字尾、歌词词，再按词面稳定排序。
+						keepDeterministicTop(bucket.byLevel[level], phrase, cap);
 					} else {
-						// 无常用度的词：蓄水池随机，只有在常用词不够填满样本时才会被展示
-						const cnt = ++bucket.plainCount;
-						if (bucket.plain.length < cap) bucket.plain.push(phrase);
-						else {
-							const j = Math.floor(Math.random() * cnt);
-							if (j < cap) bucket.plain[j] = phrase;
-						}
+						// 没有常用度的词只作为补位，同样保持确定性。
+						keepDeterministicTop(bucket.plain, phrase, cap);
 					}
 					return;
 				}
@@ -1009,10 +1070,11 @@ const devLog = (...args) => {
 						for (let i = 0; i < bucket.forced.length; i++) target.push(bucket.forced[i]);
 						let remain = cap;
 						for (let lv = 15; lv >= 0 && remain > 0; lv--) {
-							const arr = bucket.byLevel[lv];
+							const arr = bucket.byLevel[lv].slice().sort(compareLooseCandidates);
 							for (let i = 0; i < arr.length && remain > 0; i++) { target.push(arr[i]); remain--; }
 						}
-						for (let i = 0; i < bucket.plain.length && remain > 0; i++) { target.push(bucket.plain[i]); remain--; }
+						const plain = bucket.plain.slice().sort(compareLooseCandidates);
+						for (let i = 0; i < plain.length && remain > 0; i++) { target.push(plain[i]); remain--; }
 					};
 					collect(looseBuckets.same, LOOSE_SAMPLE_CAPS.same, res.sameLength);
 					collect(looseBuckets.more, LOOSE_SAMPLE_CAPS.more, res.moreLengths);
@@ -1171,69 +1233,7 @@ devLog(`[Tier ${tier}] WASM 后缀匹配完成`);
 		const moreLengthResults = finalCategorized.moreLengths;
 		const lessLengthResults = finalCategorized.lessLength;
 		
-		// 如果没有相同字数的匹配，且源字数大于2，尝试降级查询
-		if (sameLengthResults.length === 0 && sourceLength > 2) {
-			console.log(`[Debug] No exact match for ${sourceLength} chars, trying degraded query...`);
-			let currentLength = sourceLength - 1;
-			// 避免死循环，增加最大降级次数限制
-			while (currentLength >= 2) {
-				// 取末尾 currentLength 个字重新查询
-				console.log(`[Debug] Degrading to ${currentLength} chars...`);
-				const shorterInfos = infos.slice(-currentLength);
-				const cacheKey = shorterInfos.map(i => `${i.fin}${i.tone}`).join('_') + '_' + looseness;
-				let shorterResult;
-				if (queryDict._degradeCache.has(cacheKey)) {
-					shorterResult = queryDict._degradeCache.get(cacheKey);
-				} else {
-				shorterResult = await queryDict(shorterInfos, looseness, null, 0, profile);
-					queryDict._degradeCache.set(cacheKey, shorterResult);
-				}
-				
-				if (shorterResult && shorterResult.sameLength && shorterResult.sameLength.length > 0) {
-					console.log(`[Debug] Degraded query found results!`);
-					appendAll(sameLengthResults, shorterResult.sameLength);
-
-					// 修复：保留降级查询中发现的长词
-					// shorterResult.moreLengths 里的词，长度肯定 > currentLength
-					if (shorterResult.moreLengths && shorterResult.moreLengths.length > 0) {
-						console.log(`[Debug] Recovering ${shorterResult.moreLengths.length} longer words from degraded query...`);
-						for (const phrase of shorterResult.moreLengths) {
-							const cleanPhrase = phrase.endsWith('*') ? phrase.slice(0, -1) : phrase;
-							const pLen = Array.from(cleanPhrase).length;
-							
-							// 如果这个长词的长度等于原始查询长度，把它算作“同长匹配”
-							if (pLen === sourceLength) {
-								if (!sameLengthResults.includes(phrase)) {
-									sameLengthResults.push(phrase);
-								}
-							}
-							// 如果真的比原始查询还长，放入“更多匹配”
-							else if (pLen > sourceLength) {
-								if (!moreLengthResults.includes(phrase)) {
-									moreLengthResults.push(phrase);
-								}
-							}
-							// 如果介于 currentLength 和 sourceLength 之间（理论上不太可能，因为 currentLength = sourceLength - 1）
-							// 或者就是 currentLength，那它应该在 shorterResult.sameLength 里
-						}
-					}
-					
-					// 还要把 shorterResult.sameLength 里长度大于 sourceLength 的也加进去（虽然理论上不会有）
-					// 但如果是从 4->3 降级，3字结果对于4字查询来说是“短”的，
-					// 但对于3字查询来说是“同长”的。
-					// 这里我们主要关心的是补全 moreLengthResults
-					
-					devLog(`降级查询成功：从 ${sourceLength} 字降到 ${currentLength} 字`);
-					break;
-				}
-				
-				currentLength--;
-			}
-		}
-		
-console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLengths=${moreLengthResults.length}, sourceLength=${sourceLength}`);
-
-		queryDict._degradeCache.clear();
+		devLog(`queryDict结果: sameLength=${sameLengthResults.length}, moreLengths=${moreLengthResults.length}, sourceLength=${sourceLength}`);
 		
 		return {
 			sameLength: sameLengthResults.length > 0 ? sameLengthResults : [],
@@ -1407,7 +1407,12 @@ console.log(`queryDict结果: sameLength=${sameLengthResults.length}, moreLength
 				}
 			}
 			if (candidates.length === 0) return null;
-			return candidates[Math.floor(Math.random() * candidates.length)];
+			const uniqueCandidates = Array.from(new Set(candidates));
+			uniqueCandidates.sort((a, b) => {
+				const freqDiff = getWordFreqLevel(b) - getWordFreqLevel(a);
+				return freqDiff || compareStableText(a, b);
+			});
+			return uniqueCandidates[0] || null;
 		};
 
 		const getGeminiBaseUrl = (proxy) => {
@@ -2548,6 +2553,8 @@ if (ranked.length === 0) {
 		// 在结果区显示一条纯文本提示（提示文案不参与结果渲染，避免标签被原样显示）
 		const renderOutputNotice = (message) => {
 			if (window.stopAllRhymeAnimations) window.stopAllRhymeAnimations();
+			mainResultModeLabel = '';
+			mainResultTotal = 0;
 			const output = document.getElementById('output');
 			if (output) {
 				output.textContent = message;
@@ -2563,6 +2570,20 @@ if (ranked.length === 0) {
 			if (noResultActions) noResultActions.style.display = 'none';
 			const detailBody = document.getElementById('detailBody');
 			if (detailBody) detailBody.textContent = '';
+			const resultSummary = document.getElementById('resultSummary');
+			if (resultSummary) resultSummary.hidden = true;
+		};
+
+		const getRhymeModeLabel = (profile) => {
+			if (profile?.tier >= 2) return '押尾字 · 只校验末字';
+			if (profile?.tier === 1) return '中等 · 同调并放宽鼻音/平翘舌';
+			return '严格 · 同韵同调';
+		};
+
+		const getMatchTierLabel = (tier) => {
+			if (tier === 0) return '严格匹配 · 同韵同调';
+			if (tier === 1) return '中等匹配 · 放宽鼻音/平翘舌';
+			return '押尾字匹配 · 只校验末字';
 		};
 
 		const render = (infos, text, dictResult, userInput, skipFilter = false, isIncremental = false) => {
@@ -2570,7 +2591,6 @@ if (ranked.length === 0) {
 			const pingzeFilter = document.querySelector('input[name="pingze"]:checked')?.value || 'all';
 			const looseness = Number(document.getElementById('looseness').value);
 			const profile = getRhymeProfile();
-			const compactViewport = window.matchMedia?.('(max-width: 768px), (pointer: coarse)').matches ?? false;
 
 			// 更新右侧生成结果面板
 			const output = document.getElementById('output');
@@ -2585,6 +2605,24 @@ if (ranked.length === 0) {
 				const arr = Array.from(clean);
 				return arr.length > 0 && arr[arr.length - 1] === sourceLastChar;
 			};
+			const diversifyByTail = (items, leadCount = 5) => {
+				if (!Array.isArray(items) || items.length <= 1) return items;
+				const seenTails = new Set();
+				const lead = [];
+				const deferred = [];
+				for (const item of items) {
+					const chars = Array.from(item.clean || '');
+					// 首屏先分散最后一个字，避免“肺癌 / 胃癌”这类不同词面却同尾字的结果挤在一起。
+					const tail = chars.length >= 1 ? chars[chars.length - 1] : '';
+					if (lead.length < leadCount && tail && seenTails.has(tail)) {
+						deferred.push(item);
+						continue;
+					}
+					lead.push(item);
+					if (tail) seenTails.add(tail);
+				}
+				return lead.concat(deferred);
+			};
 			// 主押韵结果的全局内容集合。更多匹配结果无论字数，都不能重复出现。
 			const mainResultContents = new Set([userInput]);
 
@@ -2597,7 +2635,8 @@ if (ranked.length === 0) {
 					const clean = isLyric ? phrase.slice(0, -1) : phrase;
 					// 常用度等级：越大越常用；未打标 / AI 词为 -1
 					const freq = isAi ? -1 : getWordFreqLevel(phrase);
-					return { phrase, clean, tier, isLyric, isCustom: !isAi && customSet.has(clean), isAi, freq };
+					const quality = getResultQuality(clean, freq, isLyric);
+					return { phrase, clean, tier, isLyric, isCustom: !isAi && customSet.has(clean), isAi, freq, qualityPenalty: quality.penalty, qualityFlags: quality.flags };
 				};
 
 				// 1. 处理主结果 (text)
@@ -2606,7 +2645,7 @@ if (ranked.length === 0) {
 					if (cleanText !== userInput) {
 						const aiTier = aiTiers ? aiTiers.get(cleanText) : undefined;
 						const tier = aiTier !== undefined ? aiTier : getPhraseMatchTier(text, infos, looseness, profile.toneStrict);
-						resultsWithTier.push(makeResult(text, tier, aiTier !== undefined));
+						if (tier !== -1) resultsWithTier.push(makeResult(text, tier, aiTier !== undefined));
 					}
 				}
 
@@ -2627,14 +2666,13 @@ if (ranked.length === 0) {
 					}
 				}
 
-				// 3. 排序：自定义词优先 → 押韵等级 0→1→2 → 常用词优先 → 非同字韵优先（同末字垫底）→ 歌词词优先
+				// 3. 排序：押韵等级 → 自定义词 → 常用度 → 非同字尾 → 歌词语料 → 词面。
+				// 先保证命中准确度，再处理词库来源和创作偏好，避免低等级词挤掉严格命中。
 				resultsWithTier.sort((a, b) => {
-					if (a.isCustom && !b.isCustom) return -1;
-					if (!a.isCustom && b.isCustom) return 1;
-					if (a.isCustom && b.isCustom) return a.tier - b.tier;
-
 					// 押韵等级优先（严格 > 中等 > 最松）
 					if (a.tier !== b.tier) return a.tier - b.tier;
+					if (a.isCustom !== b.isCustom) return a.isCustom ? -1 : 1;
+					if (a.qualityPenalty !== b.qualityPenalty) return a.qualityPenalty - b.qualityPenalty;
 
 					// 常用词优先（常用度等级高的排前面）
 					if (a.freq !== b.freq) return b.freq - a.freq;
@@ -2646,7 +2684,7 @@ if (ranked.length === 0) {
 					// 歌词词优先
 					if (a.isLyric !== b.isLyric) return a.isLyric ? -1 : 1;
 
-					return 0;
+					return compareStableText(a.clean, b.clean);
 				});
 
 				// 4. 应用平仄过滤
@@ -2661,6 +2699,8 @@ if (ranked.length === 0) {
 						return true;
 					});
 				}
+				resultsWithTier = diversifyByTail(resultsWithTier, 5);
+				mainResultTotal = resultsWithTier.length;
 				for (const item of resultsWithTier) {
 					if (item.clean) mainResultContents.add(item.clean);
 				}
@@ -2669,6 +2709,19 @@ if (ranked.length === 0) {
 				if (noResultActions) {
 					const isAiMode = document.getElementById('aiMode')?.checked;
 					noResultActions.style.display = (!isAiMode && userInput && !hasMeaningfulResult) ? 'block' : 'none';
+				}
+
+				mainResultModeLabel = getRhymeModeLabel(profile);
+				const resultSummary = document.getElementById('resultSummary');
+				const resultSummaryText = document.getElementById('resultSummaryText');
+				if (resultSummary && resultSummaryText) {
+					if (resultsWithTier.length > 0) {
+						resultSummary.hidden = false;
+						resultSummaryText.textContent = `${mainResultModeLabel} · 同字数结果 ${resultsWithTier.length} 个`;
+					} else {
+						resultSummary.hidden = true;
+						resultSummaryText.textContent = '';
+					}
 				}
 				
 				// 5. 渲染 HTML (支持颜色标注)
@@ -2681,32 +2734,30 @@ if (ranked.length === 0) {
 					output.style.minHeight = output.offsetHeight + 'px';
 				}
 
-				const outParts = [];
-				for (let idx = 0; idx < resultsWithTier.length; idx++) {
-					const item = resultsWithTier[idx];
+				const formatMainResult = (item) => {
 					let color, title, extra = '';
 					if (item.isCustom) {
 						color = '#4ade80'; // 自定义词：草绿色
 						title = '自定义词库词汇';
 					} else if (item.isLyric) {
 						color = item.tier === 0 ? '#f0d18e' : item.tier === 1 ? '#cbb27a' : '#9d8b68'; // 歌词词：沿用匹配等级的香槟金
-						title = '歌词语料词汇';
+						title = '歌词语料 · ' + getMatchTierLabel(item.tier);
 					} else if (item.tier === 0) {
 						color = '#f0d18e'; // 严格：最亮香槟金
-						title = '严格匹配 (同韵同调)';
+						title = getMatchTierLabel(item.tier);
 					} else if (item.tier === 1) {
 						color = '#cbb27a'; // 中等：中亮香槟金
-						title = '中等匹配 (同调，鼻音/平翘舌放宽)';
+						title = getMatchTierLabel(item.tier);
 					} else {
 						color = '#9d8b68'; // 最松：低饱和香槟金
-						title = '最松匹配 (只押末字)';
+						title = getMatchTierLabel(item.tier);
 						extra = ';opacity:0.9';
 					}
-					const displayTitle = item.isAi ? ('AI 生成 · ' + title) : title;
-					outParts.push('<span style="color:' + color + extra + '"' + (item.isAi ? ' data-ai="1"' : '') + ' title="' + displayTitle + '">' + escapeHtml(item.clean) + '</span>');
-					if (idx < resultsWithTier.length - 1) outParts.push('\t');
-				}
-				output.innerHTML = outParts.join('');
+					const qualityHint = item.qualityFlags?.length ? ' · ' + item.qualityFlags.join('、') : '';
+					const displayTitle = (item.isAi ? ('AI 生成 · ' + title) : title) + qualityHint;
+					return '<span style="color:' + color + extra + '"' + (item.isAi ? ' data-ai="1"' : '') + ' title="' + escapeHtml(displayTitle) + '">' + escapeHtml(item.clean) + '</span>';
+				};
+				output.innerHTML = resultsWithTier.map(formatMainResult).join('\t');
 				output.classList.remove('notice');
 
 				// 渲染完成后延迟释放高度限制，平滑过渡
@@ -2771,6 +2822,8 @@ if (ranked.length === 0) {
 					}
 					seen.add(phrase);
 					const isLyric = phrase.endsWith('*');
+					const freq = aiTier === undefined ? getWordFreqLevel(phrase) : -1;
+					const quality = getResultQuality(clean, freq, isLyric);
 					moreMatches.push({
 						phrase,
 						clean,
@@ -2779,7 +2832,9 @@ if (ranked.length === 0) {
 						isAi: aiTier !== undefined,
 						isCustom: aiTier === undefined && customSet.has(clean),
 						// 常用度等级：越大越常用；未打标 / AI 词为 -1
-						freq: aiTier === undefined ? getWordFreqLevel(phrase) : -1,
+						freq,
+						qualityPenalty: quality.penalty,
+						qualityFlags: quality.flags,
 						strictTier: aiTier === undefined ? getPhraseMatchTier(phrase, infos, looseness, true) : -1
 					});
 				};
@@ -2794,13 +2849,13 @@ if (ranked.length === 0) {
 					for (let i = 0; i < dictResult.lessLength.length; i++) collectMatch(dictResult.lessLength[i]);
 				}
 
-				// 排序：自定义词优先 → 常用词优先 → 非同字韵优先（同末字垫底）→ 歌词词优先 → 字少优先
-				// 注意：先排序再去重，保证“同长度同尾2字”分组里留下的是排序最靠前的那个（常用 / 更合适），而不是随机一个
+				// 排序：押韵等级 → 自定义词 → 常用度 → 非同字尾 → 歌词词 → 字数 → 词面。
+				// 注意：先排序再去重，保证同长度同末字分组里留下的是排序最靠前的那个（常用 / 更合适）。
 				moreMatches.sort((a, b) => {
-					if (profile.mode === 'long' && a.strictTier !== b.strictTier) return a.strictTier - b.strictTier;
+					if (a.matchTier !== b.matchTier) return a.matchTier - b.matchTier;
 					if (a.isCustom && !b.isCustom) return -1;
 					if (!a.isCustom && b.isCustom) return 1;
-					if (a.isCustom && b.isCustom) return a.clean.length - b.clean.length;
+					if (a.qualityPenalty !== b.qualityPenalty) return a.qualityPenalty - b.qualityPenalty;
 
 					// 常用词优先（常用度等级高的排前面）
 					if (a.freq !== b.freq) return b.freq - a.freq;
@@ -2812,20 +2867,21 @@ if (ranked.length === 0) {
 					// 歌词词优先
 					if (a.isLyric !== b.isLyric) return a.isLyric ? -1 : 1;
 
-					return a.clean.length - b.clean.length;
+					return a.clean.length - b.clean.length || compareStableText(a.clean, b.clean);
 				});
+				const diverseMoreMatches = diversifyByTail(moreMatches, 10);
 
-				// 更多匹配结果中，同长度且结尾2个字相同的词只保留一个
+				// 更多匹配结果中，同长度且末字相同的词只保留一个
 				// （AI 词 / 单字 / 最松档已抽样的情况除外）；保留排序最靠前的那个，结果可复现
 				const filteredMatches = [];
 				const seenLenTail = new Set();
-				for (let i = 0; i < moreMatches.length; i++) {
-					const item = moreMatches[i];
+				for (let i = 0; i < diverseMoreMatches.length; i++) {
+					const item = diverseMoreMatches[i];
 					if (item.isAi || item.clean.length < 2 || tierLimit >= 2) {
 						filteredMatches.push(item);
 						continue;
 					}
-					const groupKey = item.clean.length + '_' + item.clean.slice(-2);
+					const groupKey = item.clean.length + '_' + item.clean.slice(-1);
 					if (seenLenTail.has(groupKey)) continue;
 					seenLenTail.add(groupKey);
 					filteredMatches.push(item);
@@ -2845,7 +2901,8 @@ if (ranked.length === 0) {
 					let cls = 'match-item';
 					let style = '';
 					let title = '';
-					const tierLabel = matchTier === 0 ? '严格匹配 (同韵同调)' : matchTier === 1 ? '中等匹配 (同调，鼻音/平翘舌放宽)' : '最松匹配 (只押末字)';
+					const tierLabel = getMatchTierLabel(matchTier);
+					const sourceLabel = '补充结果';
 					if (isAi) {
 						cls += ' is-ai';
 						style = 'color:' + (matchTier === 0 ? '#f0d18e' : matchTier === 1 ? '#cbb27a' : '#9d8b68') + ';' + (matchTier === 2 ? 'opacity:0.9;' : '');
@@ -2857,7 +2914,7 @@ if (ranked.length === 0) {
 					} else if (isLyric) {
 						cls += ' is-lyric';
 						style = 'color:' + (matchTier === 0 ? '#f0d18e' : matchTier === 1 ? '#cbb27a' : '#9d8b68') + ';border-color:rgba(227,201,142,0.42);background:rgba(201,168,106,0.08);--hover-glow:rgba(201,168,106,0.28);--hover-glow-fade:rgba(201,168,106,0.18);--hover-border:rgba(227,201,142,0.6);--hover-bg:rgba(201,168,106,0.18);';
-						title = '歌词语料词汇 · ' + (matchTier === 0 ? '严格匹配' : matchTier === 1 ? '中等匹配' : '最松匹配');
+						title = '歌词语料 · ' + tierLabel;
 					} else if (matchTier === 0) {
 						cls += ' tier-strict';
 						style = 'color:#f0d18e;';
@@ -2869,15 +2926,25 @@ if (ranked.length === 0) {
 					} else {
 						cls += ' tier-loose';
 						style = 'color:#9d8b68;opacity:0.9;';
-						title = '最松匹配 (只押末字)';
+						title = getMatchTierLabel(matchTier);
 					}
-					listHtmlParts.push('<div class="' + cls + '" data-length="' + cleanPhrase.length + '"' + (isAi ? ' data-ai="1"' : '') + ' style="' + style + '" title="' + title + '">' + escapeHtml(cleanPhrase) + '</div>');
+					if (!title) title = sourceLabel + ' · ' + tierLabel;
+					if (displayMatches[i].qualityFlags?.length) title += ' · ' + displayMatches[i].qualityFlags.join('、');
+					listHtmlParts.push('<div class="' + cls + '" data-length="' + Array.from(cleanPhrase).length + '" data-kind="supplement"' + (isAi ? ' data-ai="1"' : '') + ' style="' + style + '" title="' + escapeHtml(title) + '">' + escapeHtml(cleanPhrase) + '</div>');
 					hasContent = true;
 				}
 				matchedResultsList.innerHTML = listHtmlParts.join('');
+				const matchedResultsCount = document.getElementById('matchedResultsCount');
+				if (matchedResultsCount) matchedResultsCount.textContent = hasContent ? `${displayMatches.length} 个` : '';
 
 				// 根据是否有内容来显示或隐藏容器
 				matchedResults.style.display = hasContent ? 'block' : 'none';
+				const resultSummary = document.getElementById('resultSummary');
+				const resultSummaryText = document.getElementById('resultSummaryText');
+				if (resultSummary && resultSummaryText && !mainResultTotal && hasContent) {
+					resultSummary.hidden = false;
+					resultSummaryText.textContent = `${mainResultModeLabel} · 暂无同字数首选，已找到 ${displayMatches.length} 个补充结果`;
+				}
 			}
 			// 更新下方详情表格
 			const body = document.getElementById('detailBody');
@@ -3776,6 +3843,10 @@ if (ranked.length === 0) {
 					// 清空押韵展示
 					const output = document.getElementById('output');
 					if (output) output.innerHTML = '';
+					mainResultModeLabel = '';
+					mainResultTotal = 0;
+					const resultSummary = document.getElementById('resultSummary');
+					if (resultSummary) resultSummary.hidden = true;
 					
 					// 隐藏降级及提示框
 					const noResultActions = document.getElementById('noResultActions');

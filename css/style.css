@@ -2854,6 +2854,56 @@ button,
 	}
 }
 
+/* 查询结果层级与补充说明 */
+.result-summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin-top: 10px;
+	padding: 9px 11px;
+	border: 1px solid rgba(227, 201, 142, .22);
+	border-radius: 10px;
+	background: rgba(201, 168, 106, .06);
+	color: var(--ink-soft, #b8b9b7);
+	font-size: 12px;
+	line-height: 1.45;
+}
+
+.result-summary[hidden] { display: none; }
+
+.matched-results-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-weight: 600;
+	margin-bottom: 4px;
+	color: var(--accent-2);
+}
+
+.matched-results-head > span:first-child {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.matched-results-count {
+	color: var(--ink-soft, #b8b9b7);
+	font-size: 11px;
+	font-weight: 500;
+}
+
+@media (max-width: 768px) {
+	.result-summary {
+		align-items: stretch;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.matched-results-head { font-size: 12px; }
+}
+
 /* 2026 UI refresh: clearer hierarchy while keeping the existing interaction layer */
 .header-kicker {
 	display: inline-flex;

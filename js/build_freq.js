@@ -31,6 +31,7 @@ const ROOT = path.join(__dirname, '..');
 const TF_DIR = process.env.TYPEFREE_DICT_DIR || 'C:/Users/dange/AppData/Local/TypeFree/rime/shared/cn_dicts';
 const LEXICON_PATH = path.join(ROOT, '原始数据/lexicon_v4.txt');
 const OUT_PATH = path.join(ROOT, '原始数据/word_freq.tsv');
+const RAP_ENDINGS_PATH = process.env.RAP_LYRIC_ENDINGS_PATH || path.join(ROOT, '原始数据/rap_lyric_endings.tsv');
 
 // 权重折算：实际权重 = 原始权重 × SCALE / 10
 const SOURCE_SCALE = { base: 10, ext: 1, tencent: 1 };
@@ -109,6 +110,25 @@ function main() {
 			kept++;
 		}
 		console.log(`  ${src.name}: 权重词 ${weights.size}，打标 ${kept}`);
+	}
+
+	// 说唱句尾语料没有雾凇词频时，用语料出现次数提供一个较低的常用度等级。
+	// 只补充现有频次表没有的词，避免覆盖通用词库的权重。
+	if (fs.existsSync(RAP_ENDINGS_PATH)) {
+		const scoredWords = new Set(entries.map(entry => entry.word));
+		let rapAdded = 0;
+		for (const line of fs.readFileSync(RAP_ENDINGS_PATH, 'utf8').split(/\r?\n/)) {
+			const tab = line.indexOf('\t');
+			if (tab === -1) continue;
+			const word = line.slice(0, tab).trim();
+			const count = Number.parseInt(line.slice(tab + 1).trim(), 10);
+			if (!word || !Number.isFinite(count) || !lexWords.has(word) || scoredWords.has(word)) continue;
+			const score = Math.max(16, Math.min(127, Math.round(Math.log2(count + 1) * 12 + 16)));
+			entries.push({ word, score, src: 'rap-endings' });
+			scoredWords.add(word);
+			rapAdded++;
+		}
+		console.log(`说唱句尾常用度补标: ${rapAdded}`);
 	}
 
 	// 按常用度分降序（同分按字典序），便于人工查看文件头部
