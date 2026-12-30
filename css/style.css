@@ -994,15 +994,19 @@ a.btn.ghost.small[href="custom.html"] i {
 }
 
 .match-item {
+	appearance: none;
+	-webkit-appearance: none;
+	width: 100%;
 	padding: 8px 6px;
 	background: rgba(255, 255, 255, 0.04);
 	border: 1px solid rgba(255, 255, 255, 0.13);
 	border-radius: 8px;
 	color: var(--text);
+	font-family: inherit;
 	font-size: 14px;
 	cursor: pointer;
 	text-align: center;
-	transition: all 0.2s ease;
+	transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1012,6 +1016,19 @@ a.btn.ghost.small[href="custom.html"] i {
 	box-shadow: 
 		inset 0 1px 1px rgba(255, 255, 255, 0.18),
 		0 4px 15px rgba(0, 0, 0, 0.2) !important;
+}
+
+@media (hover: none) {
+	.match-item:hover {
+		transform: none !important;
+		box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.18), 0 4px 15px rgba(0, 0, 0, 0.2) !important;
+	}
+}
+
+.match-item:focus-visible,
+.mobile-integrated-result:focus-visible {
+	outline: 2px solid var(--champagne, #c9a86a);
+	outline-offset: 2px;
 }
 
 .match-item:hover {
@@ -3970,6 +3987,10 @@ textarea:focus, input:focus, select:focus { border-color: var(--champagne) !impo
 	}
 
 	.output .mobile-integrated-result {
+		appearance: none;
+		-webkit-appearance: none;
+		font-family: inherit;
+		cursor: pointer;
 		color: var(--ink-soft) !important;
 		background: rgba(255, 255, 255, .025);
 		border-color: var(--line);

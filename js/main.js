@@ -2043,11 +2043,12 @@ devLog(`[Tier ${tier}] WASM 后缀匹配完成`);
 		const updateGenerateButtonState = () => {
 			// 更多匹配结果使用事件委托，避免给成百上千个 .match-item 逐个绑定 click 监听
 			const matchedListEl = document.getElementById('matchedResultsList');
-			if (matchedListEl) {
+			if (matchedListEl && matchedListEl.dataset.copyBound !== 'true') {
 				matchedListEl.addEventListener('click', (e) => {
 					const itemEl = e.target && e.target.closest ? e.target.closest('.match-item') : null;
 					if (itemEl) copyToClipboard(itemEl.textContent);
 				});
+				matchedListEl.dataset.copyBound = 'true';
 			}
 			const goBtn = document.getElementById('go');
 			const goStickyBtn = document.getElementById('goSticky');
@@ -2559,6 +2560,8 @@ if (ranked.length === 0) {
 			if (output) {
 				output.textContent = message;
 				output.classList.add('notice');
+				output.setAttribute('role', 'alert');
+				output.setAttribute('aria-live', 'assertive');
 			}
 			const badges = document.getElementById('badges');
 			if (badges) badges.textContent = '';
@@ -2759,6 +2762,8 @@ if (ranked.length === 0) {
 				};
 				output.innerHTML = resultsWithTier.map(formatMainResult).join('\t');
 				output.classList.remove('notice');
+				output.removeAttribute('role');
+				output.removeAttribute('aria-live');
 
 				// 渲染完成后延迟释放高度限制，平滑过渡
 				// requestAnimationFrame(() => {
@@ -2930,7 +2935,7 @@ if (ranked.length === 0) {
 					}
 					if (!title) title = sourceLabel + ' · ' + tierLabel;
 					if (displayMatches[i].qualityFlags?.length) title += ' · ' + displayMatches[i].qualityFlags.join('、');
-					listHtmlParts.push('<div class="' + cls + '" data-length="' + Array.from(cleanPhrase).length + '" data-kind="supplement"' + (isAi ? ' data-ai="1"' : '') + ' style="' + style + '" title="' + escapeHtml(title) + '">' + escapeHtml(cleanPhrase) + '</div>');
+					listHtmlParts.push('<button type="button" class="' + cls + '" data-length="' + Array.from(cleanPhrase).length + '" data-kind="supplement"' + (isAi ? ' data-ai="1"' : '') + ' style="' + style + '" title="' + escapeHtml(title) + '">' + escapeHtml(cleanPhrase) + '</button>');
 					hasContent = true;
 				}
 				matchedResultsList.innerHTML = listHtmlParts.join('');
@@ -3902,5 +3907,51 @@ if (ranked.length === 0) {
 				if (e.key === 'Escape' && helpModalOverlay.classList.contains('active')) {
 					toggleHelpModal(false);
 				}
+			});
+		})();
+
+		// 统一管理两个弹窗的焦点进入、Tab 循环和关闭后焦点恢复。
+		(function installModalAccessibility() {
+			const overlays = [
+				document.getElementById('aiSettingsModal'),
+				document.getElementById('helpModalOverlay')
+			].filter(Boolean);
+			const getFocusable = (overlay) => [...overlay.querySelectorAll(
+				'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+			)].filter((element) => element.getClientRects().length > 0);
+
+			overlays.forEach((overlay) => {
+				let wasOpen = overlay.classList.contains('active');
+				let returnFocus = null;
+				const sync = () => {
+					const isOpen = overlay.classList.contains('active') && overlay.getAttribute('aria-hidden') !== 'true';
+					if (isOpen && !wasOpen) {
+						returnFocus = document.activeElement;
+						requestAnimationFrame(() => getFocusable(overlay)[0]?.focus());
+					}
+					if (!isOpen && wasOpen && returnFocus && typeof returnFocus.focus === 'function') returnFocus.focus();
+					wasOpen = isOpen;
+				};
+				overlay.addEventListener('keydown', (event) => {
+					if (!overlay.classList.contains('active')) return;
+					if (event.key === 'Escape') {
+						overlay.querySelector('.close-modal, .modal-close')?.click();
+						return;
+					}
+					if (event.key !== 'Tab') return;
+					const focusable = getFocusable(overlay);
+					if (!focusable.length) return;
+					const first = focusable[0];
+					const last = focusable[focusable.length - 1];
+					if (event.shiftKey && document.activeElement === first) {
+						event.preventDefault();
+						last.focus();
+					} else if (!event.shiftKey && document.activeElement === last) {
+						event.preventDefault();
+						first.focus();
+					}
+				});
+				new MutationObserver(sync).observe(overlay, { attributes: true, attributeFilter: ['class', 'aria-hidden'] });
+				sync();
 			});
 		})();

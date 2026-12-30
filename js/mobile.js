@@ -72,9 +72,21 @@
 		const matchedResultsList = document.getElementById('matchedResultsList');
 		const output = document.getElementById('output');
 		const mobileResultFilters = document.getElementById('mobileResultFilters');
+		const resultSummaryText = document.getElementById('resultSummaryText');
 		const maxResultsPerTail = 2;
 		let integratingResults = false;
 		let normalizingOutput = false;
+		const syncResultSummary = () => {
+			if (!resultSummaryText) return;
+			if (!activeResultFilters.size) {
+				resultSummaryText.textContent = resultSummaryText.textContent.replace(/\s· 当前查看.+$/, '');
+				return;
+			}
+			const label = activeResultFilters.has('two') ? '二字结果'
+				: activeResultFilters.has('three') ? '三字结果' : '四字以上结果';
+			const base = resultSummaryText.textContent.replace(/\s· 当前查看.+$/, '');
+			resultSummaryText.textContent = `${base} · 当前查看${label}`;
+		};
 		const syncResultFilterVisibility = () => {
 			if (!mobileResultFilters || !output) return;
 			const hasResults = Boolean(output.querySelector('span'));
@@ -141,7 +153,8 @@
 					if (tail) tailCounts.set(tail, (tailCounts.get(tail) || 0) + 1);
 				});
 				items.forEach((item) => {
-					const result = document.createElement('span');
+					const result = document.createElement('button');
+					result.type = 'button';
 					result.className = 'mobile-integrated-result';
 					result.textContent = item.textContent.trim();
 					if (!result.textContent || seenText.has(result.textContent)) return;
@@ -155,6 +168,7 @@
 				});
 			} finally {
 				integratingResults = false;
+				syncResultSummary();
 				syncResultFilterVisibility();
 			}
 		};
@@ -192,8 +206,9 @@
 		const toneToggle = document.getElementById('mobileToneToggle');
 		if (tonePanel && toneToggle) {
 			toneToggle.addEventListener('click', () => {
-				tonePanel.classList.toggle('mobile-tone-open');
-				if (tonePanel.classList.contains('mobile-tone-open')) {
+				const isOpen = tonePanel.classList.toggle('mobile-tone-open');
+				toneToggle.setAttribute('aria-expanded', String(isOpen));
+				if (isOpen) {
 					tonePanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 				}
 			});
