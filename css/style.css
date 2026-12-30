@@ -2894,6 +2894,12 @@ button,
 	font-weight: 500;
 }
 
+/* 移动端补充结果筛选会切换主结果可见性，避免二字结果一直留在筛选视图中。 */
+.output span.mobile-filter-hidden,
+.output span.mobile-tail-hidden {
+	display: none !important;
+}
+
 @media (max-width: 768px) {
 	.result-summary {
 		align-items: stretch;

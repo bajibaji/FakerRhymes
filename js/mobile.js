@@ -91,14 +91,19 @@
 			try {
 				const tailCounts = new Map();
 				[...output.querySelectorAll('span')].forEach((item) => {
+					if (item.classList.contains('mobile-integrated-result')) return;
 					const tail = getTailKey(item.textContent);
-					if (!tail) return;
+					if (!tail) {
+						item.classList.remove('mobile-tail-hidden');
+						return;
+					}
 					const count = tailCounts.get(tail) || 0;
 					if (count >= maxResultsPerTail) {
-						item.remove();
+						item.classList.add('mobile-tail-hidden');
 						return;
 					}
 					tailCounts.set(tail, count + 1);
+					item.classList.remove('mobile-tail-hidden');
 				});
 			} finally {
 				normalizingOutput = false;
@@ -111,17 +116,24 @@
 			try {
 				output.querySelectorAll('.mobile-integrated-result').forEach((item) => item.remove());
 				trimDuplicateTailResults();
+				const mainItems = [...output.querySelectorAll('span:not(.mobile-integrated-result)')];
+				const matchesFilter = (length) => activeResultFilters.size === 0
+					|| (activeResultFilters.has('two') && length === 2)
+					|| (activeResultFilters.has('three') && length === 3)
+					|| (activeResultFilters.has('more') && length >= 4);
+				mainItems.forEach((item) => {
+					const length = Array.from(item.textContent.trim()).length;
+					item.classList.toggle('mobile-filter-hidden', !matchesFilter(length));
+				});
 				if (activeResultFilters.size === 0) return;
 				const sourceItems = [...matchedResultsList.querySelectorAll('.match-item')];
 				const items = sourceItems.filter((item) => {
 					const length = Number(item.dataset.length || 0);
-					return (activeResultFilters.has('two') && length === 2)
-						|| (activeResultFilters.has('three') && length === 3)
-						|| (activeResultFilters.has('more') && length >= 4);
+					return matchesFilter(length);
 				});
 				const seenText = new Set();
 				const tailCounts = new Map();
-				output.querySelectorAll('span:not(.mobile-integrated-result)').forEach((item) => {
+				mainItems.filter((item) => !item.classList.contains('mobile-filter-hidden') && !item.classList.contains('mobile-tail-hidden')).forEach((item) => {
 					const text = item.textContent.trim();
 					if (!text) return;
 					seenText.add(text);
