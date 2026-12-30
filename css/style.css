@@ -2900,7 +2900,48 @@ button,
 	display: none !important;
 }
 
+/* 平仄过滤保持横向紧凑，减少移动端生成区的垂直占用。 */
+#pingzeFilterContainer {
+	align-items: center;
+	gap: 8px;
+	margin-top: 6px !important;
+	padding: 6px 8px !important;
+}
+
+#pingzeFilterContainer > .small {
+	display: block !important;
+	flex: 0 0 auto;
+	margin: 0 !important;
+	font-size: 11px;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+#pingzeFilterContainer > div {
+	display: flex !important;
+	flex: 1 1 auto;
+	flex-wrap: nowrap !important;
+	gap: 5px !important;
+}
+
+.pingze-label {
+	min-height: 34px;
+	padding: 4px 9px;
+	font-size: 12px;
+	line-height: 1.2;
+}
+
+.pingze-label input[type="radio"] {
+	width: 16px;
+	height: 16px;
+}
+
 @media (max-width: 768px) {
+	#pingzeFilterContainer {
+		margin-top: 2px !important;
+		padding: 6px 8px !important;
+	}
+
 	.result-summary {
 		align-items: stretch;
 		flex-direction: column;

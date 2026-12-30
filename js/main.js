@@ -3186,7 +3186,7 @@ if (ranked.length === 0) {
 			const updatePingzeFilterVisibility = () => {
 				const looseness = Number(loosenInput.value);
 				if (looseness >= 1.0) {
-					pingzeFilterContainer.style.display = 'block';
+					pingzeFilterContainer.style.display = 'flex';
 				} else {
 					pingzeFilterContainer.style.display = 'none';
 				}
