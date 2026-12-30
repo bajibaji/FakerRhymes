@@ -65,13 +65,39 @@
 		const moreResultsBox = document.getElementById('matchedResults');
 		const matchedResultsList = document.getElementById('matchedResultsList');
 		const output = document.getElementById('output');
+		const maxResultsPerTail = 2;
 		let integratingResults = false;
+		let normalizingOutput = false;
+		const getTailKey = (text) => {
+			const chars = Array.from(String(text || '').trim());
+			return chars.length >= 2 ? chars.slice(-2).join('') : '';
+		};
+		const trimDuplicateTailResults = () => {
+			if (!output || normalizingOutput) return;
+			normalizingOutput = true;
+			try {
+				const tailCounts = new Map();
+				[...output.querySelectorAll('span')].forEach((item) => {
+					const tail = getTailKey(item.textContent);
+					if (!tail) return;
+					const count = tailCounts.get(tail) || 0;
+					if (count >= maxResultsPerTail) {
+						item.remove();
+						return;
+					}
+					tailCounts.set(tail, count + 1);
+				});
+			} finally {
+				normalizingOutput = false;
+			}
+		};
 		const integrateMoreResults = () => {
 			if (!output || !matchedResultsList) return;
 			if (integratingResults) return;
 			integratingResults = true;
 			try {
 				output.querySelectorAll('.mobile-integrated-result').forEach((item) => item.remove());
+				trimDuplicateTailResults();
 				if (activeResultFilters.size === 0) return;
 				const sourceItems = [...matchedResultsList.querySelectorAll('.match-item')];
 				const items = sourceItems.filter((item) => {
@@ -81,16 +107,23 @@
 						|| (activeResultFilters.has('more') && length >= 4);
 				});
 				const seenText = new Set();
+				const tailCounts = new Map();
 				output.querySelectorAll('span:not(.mobile-integrated-result)').forEach((item) => {
 					const text = item.textContent.trim();
-					if (text) seenText.add(text);
+					if (!text) return;
+					seenText.add(text);
+					const tail = getTailKey(text);
+					if (tail) tailCounts.set(tail, (tailCounts.get(tail) || 0) + 1);
 				});
 				items.forEach((item) => {
 					const result = document.createElement('span');
 					result.className = 'mobile-integrated-result';
 					result.textContent = item.textContent.trim();
 					if (!result.textContent || seenText.has(result.textContent)) return;
+					const tail = getTailKey(result.textContent);
+					if (tail && (tailCounts.get(tail) || 0) >= maxResultsPerTail) return;
 					seenText.add(result.textContent);
+					if (tail) tailCounts.set(tail, (tailCounts.get(tail) || 0) + 1);
 					result.dataset.length = item.dataset.length || '';
 					result.title = item.title || '更多匹配结果';
 					output.appendChild(result);
@@ -107,6 +140,11 @@
 		if (moreResultsBox) {
 			new MutationObserver(syncMoreResults).observe(moreResultsBox, { attributes: true, childList: true, subtree: true });
 			syncMoreResults();
+		}
+		if (output) {
+			new MutationObserver(() => {
+				if (!integratingResults) trimDuplicateTailResults();
+			}).observe(output, { childList: true });
 		}
 		if (output) {
 			output.addEventListener('click', (event) => {
