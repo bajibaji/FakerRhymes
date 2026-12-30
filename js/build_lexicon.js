@@ -97,6 +97,9 @@ const PURE_CHINESE = /^[\u4e00-\u9fff]+$/;
 const ALL_SAME = /^([\u4e00-\u9fff])\1+$/;
 const ABB = /^[\u4e00-\u9fff]([\u4e00-\u9fff])\1$/;
 const AABB = /^([\u4e00-\u9fff])\1([\u4e00-\u9fff])\2$/;
+// 雾凇扩展词库中的网页元数据噪声。正常创作词（说明、指导、歌词等）继续保留，
+// 只拦截明显来自网页标题、下载页、论坛和抓取字段的词条。
+const RIME_NOISE_SUBSTR = /官网|网站|下载|网址|微信|公众号|贴吧|论坛|浏览次数|楼主|发布时间|更新时间|电话|字幕|翻译|校对/;
 
 function loadHanziSet(filePath) {
 	const set = new Set();
@@ -162,6 +165,7 @@ function loadRimeDict(filePath) {
 		const w = parts[0].trim();
 		if (!PURE_CHINESE.test(w)) continue;
 		if (w.includes('〇')) continue; // 去掉「〇一二」这类编号词
+		if (RIME_NOISE_SUBSTR.test(w)) continue;
 		let weight = 0;
 		for (let i = parts.length - 1; i >= 1; i--) {
 			const v = parts[i].trim();
