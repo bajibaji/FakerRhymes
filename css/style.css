@@ -461,8 +461,8 @@ textarea:focus, input:focus, select:focus { border-color: var(--champagne) !impo
 	--border: rgba(255, 224, 168, 0.16);
 	--radius: 20px;
 	--shadow-color: rgba(0, 0, 0, 0.5);
-	--font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-	--font-display: "Outfit", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+	--font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+	--font-display: "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
 * {
@@ -951,7 +951,7 @@ a.btn.ghost.small[href="custom.html"] {
 	border-radius: 10px;
 }
 
-a.btn.ghost.small[href="custom.html"] i {
+a.btn.ghost.small[href="custom.html"] fr-icon {
 	font-size: 14px;
 }
 
@@ -2120,16 +2120,16 @@ tbody tr td:hover {
 /* =========================================
        额外美化：图标动画
        ========================================= */
-.btn i,
-.help-btn i {
+.btn fr-icon,
+.help-btn fr-icon {
 	transition: transform 0.3s ease;
 }
 
-.btn:hover i {
+.btn:hover fr-icon {
 	transform: scale(1.1);
 }
 
-.help-btn:hover i {
+.help-btn:hover fr-icon {
 	transform: rotate(90deg);
 }
 
@@ -2593,7 +2593,7 @@ button,
 	transition: opacity 0.3s ease, transform 0.3s ease;
 }
 
-.empty-placeholder i {
+.empty-placeholder fr-icon {
 	font-size: 32px;
 	color: var(--accent);
 	margin-bottom: 10px;
@@ -3013,7 +3013,7 @@ button,
 	font-size: 12px;
 }
 
-.header-meta i { color: #22d3ee; font-size: 14px; }
+.header-meta fr-icon { color: #22d3ee; font-size: 14px; }
 
 .section-title {
 	display: flex;
@@ -3027,7 +3027,7 @@ button,
 }
 
 .section-title > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
-.section-title i { color: var(--accent-2); font-size: 18px; }
+.section-title fr-icon { color: var(--accent-2); font-size: 18px; }
 
 .section-caption {
 	color: var(--muted);
@@ -3102,7 +3102,7 @@ body::after,
 .header-meta,
 .header-kicker { display: none; }
 
-.section-title i { color: var(--accent-2); }
+.section-title fr-icon { color: var(--accent-2); }
 
 textarea,
 input[type="text"],
@@ -3274,7 +3274,7 @@ main .panel:nth-child(2) { border-color: #34373c !important; }
 
 .generation-label { justify-content: flex-start; color: #d7d8d6; }
 .section-title { border-bottom: 1px solid #34373c; padding-bottom: 12px; }
-.section-title i { color: var(--accent-2); }
+.section-title fr-icon { color: var(--accent-2); }
 .section-caption { color: #85898d; }
 
 textarea,
@@ -3899,7 +3899,7 @@ textarea:focus, input:focus, select:focus { border-color: var(--champagne) !impo
 		gap: 7px;
 	}
 
-	.results-panel .section-title i { font-size: 17px; }
+	.results-panel .section-title fr-icon { font-size: 17px; }
 	.results-panel .section-caption { display: none; }
 
 	.mobile-result-filters {
@@ -4099,4 +4099,38 @@ textarea:focus, input:focus, select:focus { border-color: var(--champagne) !impo
 	}
 	.output.notice { min-height: 84px; }
 	.mobile-secondary-action { min-height: 42px; }
+}
+
+/* =========================================
+   Modern CSS 增强层（G4）
+   使用 @layer / :has() / @container / color-mix() / oklch() / text-wrap: balance
+   ========================================= */
+@layer utilities {
+	.u-text-balance {
+		text-wrap: balance;
+	}
+}
+
+@layer components {
+	/* 输入区获得键盘焦点时，用 :has() 为整个输入布局加一圈强调环（color-mix + oklch 生成主题色） */
+	.input-history-layout:has(#source:focus-visible) {
+		border-radius: var(--radius);
+		box-shadow: 0 0 0 2px color-mix(in oklab, oklch(0.82 0.15 82) 60%, transparent);
+	}
+
+	/* 结果面板作为容器查询容器：窄宽度下隐藏辅助说明，把空间留给结果 */
+	.results-panel {
+		container-type: inline-size;
+	}
+
+	@container (max-width: 520px) {
+		.results-panel .section-caption {
+			display: none;
+		}
+	}
+
+	.section-title > span:first-child,
+	.matched-results-head > span:first-child {
+		text-wrap: balance;
+	}
 }

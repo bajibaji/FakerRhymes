@@ -1,7 +1,12 @@
 node_modules/*
 .agents
-.github
 .roo
 .vscode
 .serena
 原始数据/
+
+dist/
+*.tsbuildinfo
+wasm-search/target/
+wasm-search/.linker-shim/
+wasm-search/.cargo/

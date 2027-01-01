@@ -1,0 +1,29 @@
+{
+  "name": "fakerrhymes",
+  "version": "2.8.3",
+  "private": true,
+  "description": "废壳韵脚生成器 - 中文押韵词检索工具",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "build:dict": "node js/build_dict_v3.js",
+    "build:pinyin": "node js/build_pinyin_table.js",
+    "verify:dict": "node scripts/verify_dict_equivalence.mjs",
+    "smoke": "node scripts/smoke-preview.mjs"
+  },
+  "dependencies": {
+    "lit": "^3.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "pinyin-pro": "^3.29.5",
+    "puppeteer-core": "^26.3.0",
+    "remixicon": "^4.9.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

@@ -8,6 +8,13 @@
 
 ### 备用网站：[Github](https://bajibaji.github.io/FakerRhymes/)
 
+> **2027-01-01 v3 升级说明**
+> - 词库升级为 v3 紧凑分片格式：Rust 构建器输出 802 个韵母分片（front-coding 键流 + 2 字节字符表词条 + 分块偏移），原始体积 54.24 MiB → **23.97 MiB**，分片 gzip 合计 14.22 MB（最大单分片 205 KB）。
+> - 前端按需加载韵母桶（Cache Storage 持久化 + DecompressionStream 解压 + Service Worker 离线）；严格模式首次查询仅传输约 **43 KB**（manifest + 字符表 + 1 个分片）。
+> - 查询内核升级为 Rust/WASM v3（零分配块内查找，Node 基准：精确 0.0007 ms / 250 变体批量 0.074 ms / 后缀扫描 0.045 ms）；WASM 不可用时自动降级同格式 JS 引擎。
+> - 运行时 pinyin-pro 已移除，改为构建期预编译拼音表（20,853 字）；前端栈升级为 Vite 8 + TypeScript 7 + Lit Web Component 图标 + Vitest 5 + CI。
+> - 常用命令：`npm run build`、`npm run check`、`npm test`、`npm run verify:dict`、`npm run build:dict`、`npm run build:pinyin`、`node js/benchmark_node.js`；离线/传输实测：`node scripts/test-offline.mjs`、`node scripts/measure-transfer.mjs`。
+
 ---
 
 ## 页面截图实测

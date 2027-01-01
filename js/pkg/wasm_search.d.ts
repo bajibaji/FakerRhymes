@@ -1,24 +1,34 @@
 /* tslint:disable */
 /* eslint-disable */
 
-export function init_dict(data: Uint8Array): boolean;
+export function clear_shards(): void;
+
+export function init_v3(charset_bytes: Uint8Array | number[], bucket_prefix_len: number): boolean;
+
+export function load_shard(bucket: string, data: Uint8Array | number[]): boolean;
 
 export function query_exact_batch(keys: string[]): string;
 
 export function query_suffix_batch(keys: string[]): string;
 
+export function shard_count(): number;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
-    readonly init_dict: (a: number, b: number) => number;
+    readonly clear_shards: () => void;
+    readonly init_v3: (a: number, b: number, c: number) => number;
+    readonly load_shard: (a: number, b: number, c: number, d: number) => number;
     readonly query_exact_batch: (a: number, b: number) => [number, number];
     readonly query_suffix_batch: (a: number, b: number) => [number, number];
+    readonly shard_count: () => number;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __externref_table_alloc: () => number;
-    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __externref_drop_slice: (a: number, b: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

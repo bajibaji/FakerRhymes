@@ -6,17 +6,10 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 	<meta name="application-version" content="2.8.3" />
 	<title>废壳韵脚生成器 v2.8.3</title>
-	<link rel="preconnect" href="https://unpkg.com" />
-	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-	<link
-		href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap"
-		rel="stylesheet" />
-	<link href="https://cdn.jsdelivr.net/npm/remixicon@4.1.0/fonts/remixicon.css" rel="stylesheet" />
-	<link rel="icon" type="image/svg+xml" href="icon.svg" />
-	<link rel="manifest" href="manifest.json" />
-	<link rel="stylesheet" href="css/open-props.tokens.css?v=1.0.0" />
-	<link rel="stylesheet" href="css/style.css?v=2.8.3" />
+	<link rel="icon" type="image/svg+xml" href="%BASE_URL%icon.svg" />
+	<link rel="manifest" href="%BASE_URL%manifest.json" />
+	<link rel="stylesheet" href="./css/open-props.tokens.css" />
+	<link rel="stylesheet" href="./css/style.css" />
 </head>
 
 <body>
@@ -35,7 +28,7 @@
 				<span class="mobile-zone-title">废壳韵脚生成器 <small data-version-label>v2.8.3 · 网页版</small></span>
 				<button type="button" id="mobileHelpBtn" class="mobile-zone-help" aria-label="打开使用说明">?</button>
 			</div>
-			<h1><span class="shiny-text">废壳韵脚生成器</span> <span class="version-tag" data-version-label>v2.8.3 · 网页版</span></h1>
+			<h1 class="u-text-balance"><span class="shiny-text">废壳韵脚生成器</span> <span class="version-tag" data-version-label>v2.8.3 · 网页版</span></h1>
 			<p class="credit">©TRUEPEAK 2026 - DEVELOPED BY DANJUAN </p>
 			<p class="subtitle">输入词语，自动生成同调同韵的押韵词，直接飞升成为顶级说唱歌手</p>
 		</header>
@@ -46,12 +39,12 @@
 				<div class="panel-head"
 					style="display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; margin-bottom: 10px;">
 					<label for="source"><span class="section-index">01</span>请输入要押韵的词语：</label>
-					<a class="btn ghost small" href="custom.html"><i class="ri-file-list-3-line"></i>自定义词库</a>
+					<a class="btn ghost small" href="custom.html"><fr-icon name="file-list-3-line"></fr-icon>自定义词库</a>
 				</div>
 				<div class="input-history-layout" style="position: relative;">
 					<textarea id="source" placeholder="示例：废壳" autocomplete="off" autocorrect="off" autocapitalize="off"
 						enterkeyhint="search" spellcheck="false"></textarea>
-					<button id="clearSourceBtn" class="clear-btn" aria-label="清空输入内容" type="button"><i class="ri-close-line"></i></button>
+					<button id="clearSourceBtn" class="clear-btn" aria-label="清空输入内容" type="button"><fr-icon name="close-line"></fr-icon></button>
 					<aside class="history-side">
 						<div class="history-head">
 							<div class="history-title">最近查询</div>
@@ -110,11 +103,9 @@
 					<div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
 						<div style="display: flex; align-items: center; gap: 8px;">
 							<input type="checkbox" id="aiMode" style="width: 18px; height: 18px; cursor: pointer;" />
-							<label class="small" style="margin-bottom: 0; cursor: pointer;" for="aiMode"><i
-									class="ri-robot-2-line"></i> AI 押韵模式 </label>
+							<label class="small" style="margin-bottom: 0; cursor: pointer;" for="aiMode"><fr-icon name="robot-2-line"></fr-icon> AI 押韵模式 </label>
 						</div>
-						<button class="btn ghost small" id="openAiSettings" title="AI 设置" aria-label="配置 AI 押韵接口设置"><i
-								class="ri-settings-3-line"></i></button>
+						<button class="btn ghost small" id="openAiSettings" title="AI 设置" aria-label="配置 AI 押韵接口设置"><fr-icon name="settings-3-line"></fr-icon></button>
 					</div>
 				</div>
 
@@ -130,7 +121,7 @@
 
 			<section class="panel spotlight-surface results-panel" id="resultsPanel">
 				<span class="spotlight-glow" aria-hidden="true"></span>
-				<div class="section-title"><span><i class="ri-mic-line"></i>生成结果</span><span class="section-caption">匹配词会按韵脚相关度排列</span></div>
+				<div class="section-title"><span><fr-icon name="mic-line"></fr-icon>生成结果</span><span class="section-caption">匹配词会按韵脚相关度排列</span></div>
 				<div class="mobile-result-filters" id="mobileResultFilters" role="group" aria-label="结果词长筛选">
 					<span class="mobile-result-filters-label">按词长查看</span>
 					<div class="mobile-result-filter-buttons">
@@ -163,7 +154,7 @@
 			<div id="matchedResults"
 				style="padding: 16px; background: rgba(251, 191, 36, 0.05); border: 1px solid var(--border); border-radius: 12px; display: none;">
 				<div class="matched-results-head">
-					<span><i class="ri-lightbulb-flash-line"></i> <span id="matchedResultsTitle">补充匹配结果</span></span>
+					<span><fr-icon name="lightbulb-flash-line"></fr-icon> <span id="matchedResultsTitle">补充匹配结果</span></span>
 					<span id="matchedResultsCount" class="matched-results-count"></span>
 				</div>
 				<div id="matchedResultsList" class="match-grid"></div>
@@ -195,10 +186,10 @@
 		<div
 			style="text-align: center; margin-bottom: 20px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
 			<button class="btn ghost small" id="clearDictBtn" title="清理本地缓存的词库数据" aria-label="清理本地缓存的词库数据"
-				style="color: #fb7185; border-color: rgba(251, 113, 133, 0.2);"><i class="ri-delete-bin-line"></i>
+				style="color: #fb7185; border-color: rgba(251, 113, 133, 0.2);"><fr-icon name="delete-bin-line"></fr-icon>
 				清理缓存</button>
 			<a class="btn ghost small" href="https://github.com/bajibaji/FakerRhymes/releases/" target="_blank" rel="noopener noreferrer"
-				title="下载桌面版本"><i class="ri-computer-line"></i> 下载 PC 版</a>
+				title="下载桌面版本"><fr-icon name="computer-line"></fr-icon> 下载 PC 版</a>
 		</div>
 	</div>
 
@@ -206,7 +197,7 @@
 	<div class="modal-overlay" id="aiSettingsModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="aiSettingsTitle">
 		<div class="modal-content">
 			<div class="modal-header">
-				<h2 id="aiSettingsTitle"><i class="ri-robot-2-line"></i> AI 押韵设置</h2>
+				<h2 id="aiSettingsTitle"><fr-icon name="robot-2-line"></fr-icon> AI 押韵设置</h2>
 				<button class="close-modal" id="closeAiSettings" aria-label="关闭设置">&times;</button>
 			</div>
 			<div class="settings-group">
@@ -264,7 +255,7 @@
 	</div>
 
 	<!-- Help Button -->
-	<button class="help-btn" id="helpTriggerBtn" title="使用说明" aria-label="打开使用说明弹窗"><i class="ri-question-mark"></i></button>
+	<button class="help-btn" id="helpTriggerBtn" title="使用说明" aria-label="打开使用说明弹窗"><fr-icon name="question-mark"></fr-icon></button>
 
 	<!-- Modal -->
 	<div class="modal-overlay" id="helpModalOverlay" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="helpTitle">
@@ -274,7 +265,7 @@
 				<button class="modal-close" id="helpCloseBtn" aria-label="关闭说明">&times;</button>
 			</div>
 			<div class="modal-content">
-				<h3><i class="ri-book-open-line"></i> 基本功能</h3>
+				<h3><fr-icon name="book-open-line"></fr-icon> 基本功能</h3>
 				<ul>
 					<li><strong>高质量词库：</strong>内置约 186 万词条，保留常用词、特色词和经过清洗的歌词语料。</li>
 					<li><strong>加载词库：</strong>首次使用会自动<strong>加载词库</strong>，加载完成后自动保存到本地，下次无需重新加载。</li>
@@ -283,21 +274,21 @@
 					<li><strong>音调调整：</strong>可以在底部的「音调选择」表格中手动修改各字的多音字读音或韵母，重新匹配。</li>
 				</ul>
 
-				<h3><i class="ri-sparkling-line"></i> 核心特色</h3>
+				<h3><fr-icon name="sparkling-line"></fr-icon> 核心特色</h3>
 				<ul>
 					<li><strong>歌词热词高亮：</strong>来自经典歌词语料的词汇会以<strong>淡粉色卡片</strong>高亮显示，并自动优先排列在最前列。</li>
 					<li><strong>智能去重：</strong>在“更多匹配结果”中，字数相同且结尾 2 字一致的词（如“去极乐”、“到极乐”）会自动随机保留一个，让灵感更多样！</li>
 					<li><strong>油求辙押韵修复：</strong>打通了“九/流/秋/求 (iu)”与“手/口 (ou)”等字的押韵壁垒，押韵更加流畅。</li>
 				</ul>
 
-				<h3><i class="ri-settings-4-line"></i> 高级功能</h3>
+				<h3><fr-icon name="settings-4-line"></fr-icon> 高级功能</h3>
 				<ul>
 					<li><strong>AI 押韵模式：</strong>勾选后可借助 AI 展开联想，支持 Gemini、Claude、OpenAI、DeepSeek、通义千问等多家服务商，在设置中填入对应 API Key 即可。</li>
 					<li><strong>自定义词库：</strong>点击右上角<strong>「自定义词库」</strong>按钮，录入专属词汇，它们会优先出现在结果中。</li>
 					<li><strong>清理缓存：</strong>点击底部「清理缓存」可删除本地词库，下次需重新加载。</li>
 				</ul>
 
-				<h3><i class="ri-lightbulb-flash-line"></i> 使用技巧</h3>
+				<h3><fr-icon name="lightbulb-flash-line"></fr-icon> 使用技巧</h3>
 				<ul>
 					<li>建议先用「严格」模式，找不到满意结果再切换到「中等」或「押尾字」。</li>
 					<li>韵脚由输入词决定：严格/中等逐字对齐韵脚，押尾字只看最后一个字。</li>
@@ -305,7 +296,7 @@
 					<li>没有满意结果时，可以一键放宽到中等、押尾字，或只查输入词的末两字。</li>
 				</ul>
 
-				<h3><i class="ri-information-line"></i> 关于</h3>
+				<h3><fr-icon name="information-line"></fr-icon> 关于</h3>
 				<p>废壳韵脚生成器 —— 帮助创作者快速寻找中文押韵灵感。</p>
 				<p>词库基于雾凇拼音词库（rime-ice）、去噪后的旧版歌词短语与特色词条，查询算法基于 pinyin-pro。</p>
 				<p
@@ -316,28 +307,7 @@
 		</div>
 	</div>
 
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js" defer
-		onerror="console.warn('GSAP CDN加载失败')"></script>
-
-	<script src="./js/animations.js?v=2.8.3" defer></script>
-	<script src="./js/main.js?v=2.8.3" defer></script>
-	<script src="./js/mobile.js?v=2.8.3" defer></script>
-	<script>
-		if ('serviceWorker' in navigator && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-			window.addEventListener('load', () => {
-				navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
-					.then(reg => {
-						reg.update().catch(() => {});
-						reg.addEventListener('updatefound', () => {
-							const w = reg.installing;
-							if (w) w.addEventListener('statechange', () => {
-								if (w.state === 'activated') window.location.reload();
-							});
-						});
-					}).catch(err => console.warn('SW registration failed', err));
-			});
-		}
-	</script>
+	<script type="module" src="./js/main.ts"></script>
 </body>
 
 </html>

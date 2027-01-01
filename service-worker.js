@@ -1,19 +1,15 @@
-// Version: v2.8.3
-const CACHE_VERSION = 'v2.8.3';
+// Version: 构建时由 vite.config.ts 的 serviceWorkerPlugin 注入内容哈希
+const CACHE_VERSION = /* __CACHE_VERSION__ */ "dev";
 const CACHE_NAME = 'fakerhymes-cache-' + CACHE_VERSION;
 const APP_ROOT = new URL('./', self.location.href);
-const ASSET_PATHS = [
+// 生产构建会替换为本次构建产物清单；源码直跑（localhost 不注册 SW）时使用最小回退清单。
+const BUILD_PRECACHE = /* __PRECACHE_ASSETS__ */ null;
+const ASSET_PATHS = BUILD_PRECACHE || [
   './',
   './index.html',
   './custom.html',
-  './css/style.css',
-  './js/main.js',
-  './js/animations.js',
-  './js/pkg/wasm_search.js',
-  './js/pkg/wasm_search_bg.wasm',
   './manifest.json',
   './icon.svg',
-  // dict.txt is NOT pre-cached here to save install time, it's cached on demand
 ];
 const ASSETS = ASSET_PATHS.map((path) => new URL(path, APP_ROOT).toString());
 
@@ -73,6 +69,7 @@ self.addEventListener('fetch', (event) => {
                     url.pathname.endsWith('.css') ||
                     url.pathname.endsWith('.js') ||
                     url.pathname.endsWith('.wasm') ||
+                    url.pathname.endsWith('.woff2') ||
                     url.pathname.endsWith('/manifest.json') ||
                     url.pathname.endsWith('/icon.svg') ||
                     url.pathname === APP_ROOT.pathname;
